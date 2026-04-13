@@ -1,0 +1,22 @@
+version: '3.8'
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: coagulation-buddy-mongodb
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '27018:27017'
+    environment:
+      MONGO_INITDB_DATABASE: coagulation-buddy
+    volumes:
+      - mongodb_data:/data/db
+  redis:
+    image: redis:7-alpine
+    container_name: coagulation-buddy-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+volumes:
+  mongodb_data:
+  redis_data:

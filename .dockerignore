@@ -1,0 +1,47 @@
+# Dependencies
+node_modules
+npm-debug.log
+
+# Next.js build output
+.next
+out
+
+# Testing
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+tests/
+test-results/
+playwright-report/
+e2e/
+coverage/
+
+# Development
+.vscode/
+.idea/
+.git/
+.github/
+*.md
+!README.md
+
+# Environment (except example)
+.env
+.env.local
+.env.*.local
+!.env.production.example
+
+# Misc
+.DS_Store
+*.log
+logs/
+*.tmp
+.tmp/
+
+# Backup
+.backup/
+.obsidian/
+.pi/
+
+# Generated
+tsconfig.tsbuildinfo

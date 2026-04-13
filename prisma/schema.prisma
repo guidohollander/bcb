@@ -1,0 +1,303 @@
+// CHG-0002: Prisma schema defining core entities
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Case {
+  id                  String               @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  status              CaseStatus
+  urgency             CaseUrgency
+  scenario            CaseScenario
+  externalData        ExternalData
+  internalComputed    InternalComputed
+  standardizedOutputs StandardizedOutputs?
+  workflows           CaseWorkflows
+  auditTrail          AuditEntry[]
+  alerts              Alert[]
+  archived            Boolean              @default(false)
+}
+
+type ExternalData {
+  patientId        String
+  mrn              String
+  encounterId      String?
+  orderingProvider String?
+  anticoagulant    AnticoagulantExposure
+  specimen         SpecimenMetadata
+  assays           AssayResults
+  clinicalContext  ClinicalContext
+}
+
+type AnticoagulantExposure {
+  type       AnticoagulantType
+  lastDoseAt DateTime?
+  source     String?
+  comments   String?
+  verifiedBy String?
+}
+
+type SpecimenMetadata {
+  collectionTime     DateTime
+  tubeType           String
+  fillPercentage     Float
+  lineDraw           Boolean  @default(false)
+  hemolysis          Boolean  @default(false)
+  clotsObserved      Boolean  @default(false)
+  highHematocritFlag Boolean  @default(false)
+  transportMinutes   Int
+}
+
+type AssayResults {
+  ptInr         AssayValue?
+  aptt          AssayValue?
+  tt            AssayValue?
+  fibrinogen    AssayValue?
+  antiXa        AssayValue?
+  dDimer        DdimerResult?
+  plateletCount AssayValue?
+  fibrinMarkers AssayValue?
+}
+
+type AssayValue {
+  value      Float
+  unit       String
+  reference  ReferenceInterval?
+  method     String?
+  instrument String?
+}
+
+type ReferenceInterval {
+  lower Float?
+  upper Float?
+  unit  String
+  notes String?
+}
+
+type DdimerResult {
+  value     Float
+  unit      DdimerUnit
+  platform  String?
+  reference ReferenceInterval?
+}
+
+type ClinicalContext {
+  indication       String?
+  notes            String?
+  bleedingSymptoms Boolean?
+  thromboticRisk   Boolean?
+  dicRiskFactors   Boolean?
+  pregnancyStatus  Boolean?
+  location         String?
+}
+
+type InternalComputed {
+  ptRatio             Float?
+  apttRatio           Float?
+  mixingStudyRequired Boolean?
+  mixingStudyOutcome  MixingStudyOutcome?
+  dicScore            DicScore?
+  anticoagulantImpact AnticoagulantImpact?
+  flags               String[]
+}
+
+type CaseWorkflows {
+  specimenIntegrity SpecimenIntegrityWorkflow?
+  screening         ScreeningWorkflow?
+  anticoagulant     AnticoagulantWorkflow?
+  dic               DicWorkflow?
+  hemorrhage        HemorrhageWorkflow?
+}
+
+type SpecimenIntegrityWorkflow {
+  decision        SpecimenDecision
+  reasons         String[]
+  recommendations String[]
+  override        OverrideDecision?
+}
+
+type ScreeningWorkflow {
+  pattern         ScreeningPattern?
+  reflexActions   String[]
+  ttPrompt        Boolean?
+  antiXaPrompt    Boolean?
+  mixingStudyPlan MixingStudyPlan?
+  interpretation  String?
+}
+
+type AnticoagulantWorkflow {
+  exposureType    AnticoagulantType?
+  allowTesting    Boolean
+  rationale       String
+  requiredActions String[]
+}
+
+type DicWorkflow {
+  eligibilityConfirmed Boolean
+  score                DicScore
+  interpretation       String
+  trend                DicTrend?
+}
+
+type HemorrhageWorkflow {
+  activatedAt    DateTime?
+  triggers       HemorrhageTrigger[]
+  cadenceMinutes Int?
+  callLog        CallLogEntry[]
+  override       OverrideDecision?
+}
+
+type OverrideDecision {
+  userId    String
+  rationale String
+  createdAt DateTime @default(now())
+}
+
+type MixingStudyPlan {
+  immediateRequired Boolean
+  incubatedRequired Boolean
+  rosnerIndex       Boolean
+  notes             String?
+}
+
+type MixingStudyOutcome {
+  immediateCorrection Float?
+  incubatedCorrection Float?
+  rosnerIndex         Float?
+  interpretation      String?
+}
+
+type DicScore {
+  plateletsComponent     Int
+  ptComponent            Int
+  fibrinMarkersComponent Int
+  fibrinogenComponent    Int
+  total                  Int
+}
+
+type DicTrend {
+  previousScores Int[]
+  lastUpdated    DateTime
+}
+
+type HemorrhageTrigger {
+  name      String
+  threshold Float
+  unit      String
+  exceeded  Boolean
+  timestamp DateTime
+}
+
+type CallLogEntry {
+  timestamp DateTime
+  contact   String
+  details   String
+  outcome   String?
+}
+
+type StandardizedOutputs {
+  comments   String[]
+  reportNote String?
+}
+
+type Alert {
+  type           AlertType
+  message        String
+  createdAt      DateTime  @default(now())
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+}
+
+type AuditEntry {
+  id        String     @map("_id") @db.ObjectId
+  eventType AuditEvent
+  createdAt DateTime   @default(now())
+  userId    String?
+  metadata  Json
+}
+
+enum CaseStatus {
+  OPEN
+  IN_PROGRESS
+  ESCALATED
+  CLOSED
+}
+
+enum CaseUrgency {
+  ROUTINE
+  PRIORITY
+  STAT
+}
+
+enum CaseScenario {
+  ABNORMAL_SCREENING
+  ANTICOAGULANT_QUESTION
+  MAJOR_HEMORRHAGE
+  SUSPECTED_DIC
+}
+
+enum AnticoagulantType {
+  NONE
+  DOAC_APIXABAN
+  DOAC_RIVAROXABAN
+  DOAC_DABIGATRAN
+  UFH
+  LMWH
+  WARFARIN
+  UNKNOWN
+}
+
+enum ScreeningPattern {
+  ISOLATED_APTT
+  ISOLATED_PT
+  BOTH_PROLONGED
+  UNINTERPRETABLE
+}
+
+enum SpecimenDecision {
+  ACCEPT
+  HOLD_REVIEW
+  RECOLLECT
+}
+
+enum DdimerUnit {
+  FEU
+  DDU
+}
+
+enum AlertType {
+  CRITICAL_VALUE
+  SPECIMEN_REJECTION
+  PROTOCOL_UPDATE
+  MAJOR_HEMORRHAGE
+}
+
+enum AuditEvent {
+  CASE_CREATED
+  WORKFLOW_COMPLETED
+  STATUS_CHANGED
+  OVERRIDE_ENTERED
+  ALERT_ACKNOWLEDGED
+  OUTPUT_GENERATED
+}
+
+type AnticoagulantImpact {
+  isTestingBlocked Boolean
+  details          String[]
+}
+
+type DicWorkflowTrendEntry {
+  recordedAt DateTime
+  score      Int
+  notes      String?
+}
+
+type DicWorkflowTrend {
+  entries DicWorkflowTrendEntry[]
+}

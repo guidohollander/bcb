@@ -1,0 +1,43 @@
+{
+  "protocolVersion": "Baseline v1",
+  "thresholds": {
+    "fibrinogen": 1.5,
+    "platelets": 75,
+    "aptt": 80,
+    "pt": 20,
+    "ptUpperLimit": 13.5,
+    "apttUpperLimit": 35,
+    "dicPlateletLow": 100,
+    "dicPlateletVeryLow": 50,
+    "dicPtProlonged": 3,
+    "dicPtVeryProlonged": 6,
+    "dicFibrinogenLow": 1,
+    "criticalValueThreshold": 100
+  },
+  "assayNotes": [
+    {
+      "assay": "PT/INR",
+      "note": "Interpret relative to local thromboplastin sensitivity and anticoagulant context.",
+      "platform": "Generic coagulation analyzer",
+      "referenceUnit": "ratio"
+    },
+    {
+      "assay": "aPTT",
+      "note": "Unexpected prolongation should trigger anticoagulant review and mixing-study consideration.",
+      "platform": "Generic coagulation analyzer",
+      "referenceUnit": "seconds"
+    },
+    {
+      "assay": "Fibrinogen",
+      "note": "Major hemorrhage thresholds should be interpreted with local component support policies.",
+      "platform": "Clauss method",
+      "referenceUnit": "g/L"
+    },
+    {
+      "assay": "D-dimer",
+      "note": "Always verify FEU versus DDU before applying thresholds.",
+      "platform": "Immunoturbidimetric",
+      "referenceUnit": "FEU or DDU"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "**/*.js",
+    "**/*.jsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "playwright.config.ts",
+    "postcss.config.js",
+    "scripts",
+    "tailwind.config.ts",
+    "vitest.config.ts"
+  ]
+}

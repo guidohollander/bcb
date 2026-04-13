@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Environment variables (CRITICAL)
+.env*
+!.env.example
+
+# Build outputs
+.next/
+dist/
+build/
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+.obsidian/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local backups / generated archives
+.backup/
+backup-local/
+*.gz
+
+# Misc local artifacts
+NUL

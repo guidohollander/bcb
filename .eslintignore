@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+build
+next-env.d.ts
+playwright.config.ts
+postcss.config.js
+scripts/**
+tailwind.config.ts
+vitest.config.ts
