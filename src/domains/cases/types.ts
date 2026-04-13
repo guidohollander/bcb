@@ -138,12 +138,28 @@ export const internalComputedSchema = z.object({
   flags: z.array(z.string()).default([]),
 });
 
-export const overrideDecisionSchema = z.object({
-  enabled: z.boolean(),
-  rationale: z.string(),
-  verifiedBy: z.string().nullable().optional(),
-  verifiedAt: dateLikeSchema.nullable().optional(),
-});
+export const overrideDecisionSchema = z.preprocess(
+  (val) => {
+    // If value is null/undefined, return default object
+    if (!val || typeof val !== 'object') {
+      return { enabled: false, rationale: '' };
+    }
+    // Clean undefined values to let defaults apply
+    const obj = val as Record<string, unknown>;
+    return {
+      enabled: obj.enabled === undefined ? false : obj.enabled,
+      rationale: obj.rationale === undefined ? '' : obj.rationale,
+      verifiedBy: obj.verifiedBy,
+      verifiedAt: obj.verifiedAt,
+    };
+  },
+  z.object({
+    enabled: z.boolean(),
+    rationale: z.string(),
+    verifiedBy: z.string().nullable().optional(),
+    verifiedAt: dateLikeSchema.nullable().optional(),
+  })
+);
 
 export const specimenDecisionSchema = z.enum(['ACCEPT', 'HOLD_REVIEW', 'RECOLLECT']);
 
@@ -163,6 +179,8 @@ export const screeningWorkflowSchema = z.object({
   mixingStudyPlan: mixingStudyPlanSchema.nullable().optional(),
   interpretation: z.string().optional(),
   override: overrideDecisionSchema.nullable().optional(),
+  interpretiveComment: z.string().nullable().optional(),
+  commentStakeholder: z.string().nullable().optional(),
 });
 
 export const specimenIntegrityWorkflowSchema = z.object({
@@ -170,6 +188,8 @@ export const specimenIntegrityWorkflowSchema = z.object({
   reasons: z.array(z.string()).nonempty(),
   recommendations: z.array(z.string()),
   override: overrideDecisionSchema.nullable().optional(),
+  interpretiveComment: z.string().nullable().optional(),
+  commentStakeholder: z.string().nullable().optional(),
 });
 
 export const anticoagulantWorkflowSchema = z.object({
@@ -177,6 +197,8 @@ export const anticoagulantWorkflowSchema = z.object({
   allowTesting: z.boolean(),
   rationale: z.string(),
   requiredActions: z.array(z.string()),
+  interpretiveComment: z.string().nullable().optional(),
+  commentStakeholder: z.string().nullable().optional(),
 });
 
 export const dicWorkflowSchema = z.object({
@@ -184,6 +206,8 @@ export const dicWorkflowSchema = z.object({
   score: dicScoreSchema,
   interpretation: z.string(),
   trend: dicTrendSchema.nullable().optional(),
+  interpretiveComment: z.string().nullable().optional(),
+  commentStakeholder: z.string().nullable().optional(),
 });
 
 export const hemorrhageTriggerSchema = z.object({
@@ -207,6 +231,8 @@ export const hemorrhageWorkflowSchema = z.object({
   cadenceMinutes: z.number().int().positive().optional(),
   callLog: z.array(callLogEntrySchema),
   override: overrideDecisionSchema.nullable().optional(),
+  interpretiveComment: z.string().nullable().optional(),
+  commentStakeholder: z.string().nullable().optional(),
 });
 
 export const caseWorkflowsSchema = z.object({
@@ -261,6 +287,7 @@ export const caseUrgencySchema = z.enum(['ROUTINE', 'PRIORITY', 'STAT']);
 export const caseScenarioSchema = z.enum([
   'ABNORMAL_SCREENING',
   'ANTICOAGULANT_QUESTION',
+  'SPECIMEN_CAUTION',
   'MAJOR_HEMORRHAGE',
   'SUSPECTED_DIC',
 ]);
@@ -271,7 +298,10 @@ export const caseSchema = z.object({
   updatedAt: dateLikeSchema.optional(),
   status: caseStatusSchema,
   urgency: caseUrgencySchema,
-  scenario: caseScenarioSchema,
+  suggestedScenario: caseScenarioSchema.optional(),
+  confirmedScenario: caseScenarioSchema.optional(),
+  // TKT-0082: Add reason for consult field
+  reasonForConsult: z.string().optional(),
   externalData: externalDataSchema,
   internalComputed: internalComputedSchema.nullable().optional(),
   standardizedOutputs: standardizedOutputsSchema.nullable().optional(),

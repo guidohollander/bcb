@@ -8,7 +8,7 @@ function buildCase(overrides: Partial<Case> = {}): Case {
     id: 'case-1',
     status: 'OPEN',
     urgency: 'ROUTINE',
-    scenario: 'ABNORMAL_SCREENING',
+    suggestedScenario: 'ABNORMAL_SCREENING',
     externalData: {
       patientId: 'PAT-001',
       mrn: 'MRN-001',
@@ -67,7 +67,7 @@ describe('getWorkflowStepStateMap', () => {
 
   it('summarizes branch-specific outcomes when later workflows complete', () => {
     const caseData = buildCase({
-      scenario: 'MAJOR_HEMORRHAGE',
+      suggestedScenario: 'MAJOR_HEMORRHAGE',
       externalData: {
         patientId: 'PAT-001',
         mrn: 'MRN-001',

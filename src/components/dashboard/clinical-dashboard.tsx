@@ -1,10 +1,15 @@
+'use client';
+
 // Clinical Dashboard - Shift command center
 // Operational, dense layout with high signal density
+// Updated for workflow-state queues (TKT-0078)
 
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/design-system/page-header';
 import { MetricStrip } from '@/components/design-system/metric-strip';
 import { StatusChip } from '@/components/design-system/status-chip';
+import { WorkflowStepChip } from '@/components/design-system/status-chip';
 import type { CaseListItem } from '@/components/cases/cases-list-view-model';
 import { ReportsDashboard } from '@/components/reports/reports-dashboard';
 import { DDimerDashboard } from '@/components/reports/ddimer-dashboard';
@@ -59,7 +64,7 @@ function UrgentAlertsPanel({ cases }: { cases: CaseListItem[] }) {
                 <Link href={`/cases/${c.id}`} className="font-medium text-slate-900 hover:text-sky-700">
                   {c.externalData.patientId}
                 </Link>
-                <p className="text-xs text-slate-500">{c.scenario.replace(/_/g, ' ')}</p>
+                <p className="text-xs text-slate-500">{c.scenario?.replace(/_/g, ' ') ?? 'Unknown'}</p>
               </div>
               <StatusChip 
                 variant={c.urgency === 'STAT' ? 'critical' : 'warning'} 
@@ -138,25 +143,93 @@ function TurnaroundPressurePanel({ cases }: { cases: CaseListItem[] }) {
   );
 }
 
-// Queue By Workflow Stage Panel
-function QueueByWorkflowStagePanel({ cases }: { cases: CaseListItem[] }) {
-  // Simplified - counts by scenario only since we don't have workflow data in list view
-  const byScenario = {
-    'Abnormal Screening': cases.filter(c => c.scenario === 'ABNORMAL_SCREENING').length,
-    'Anticoagulant': cases.filter(c => c.scenario === 'ANTICOAGULANT_QUESTION').length,
-    'Suspected DIC': cases.filter(c => c.scenario === 'SUSPECTED_DIC').length,
-    'Major Hemorrhage': cases.filter(c => c.scenario === 'MAJOR_HEMORRHAGE').length,
-  };
+// Workflow State Queues Panel - TKT-0078
+function WorkflowStateQueuesPanel() {
+  const { data: queueData, isLoading, error } = useQuery({
+    queryKey: ['workflow-queues'],
+    queryFn: async () => {
+      const response = await fetch('/api/workflows/queues');
+      if (!response.ok) throw new Error('Failed to fetch workflow queues');
+      return response.json();
+    },
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
 
+  if (isLoading) {
+    return (
+      <Panel title="Workflow Queues">
+        <div className="animate-pulse space-y-2">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="flex justify-between">
+              <div className="h-4 w-24 bg-slate-200 rounded"></div>
+              <div className="h-4 w-8 bg-slate-200 rounded"></div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    );
+  }
+
+  if (error) {
+    return (
+      <Panel title="Workflow Queues">
+        <p className="text-sm text-red-600">Failed to load workflow queues</p>
+      </Panel>
+    );
+  }
+
+  const queues = queueData?.data || [];
+  
   return (
-    <Panel title="Queue by Scenario">
-      <div className="space-y-1">
-        {Object.entries(byScenario).map(([name, count]) => (
-          <div key={name} className="flex items-center justify-between py-1">
-            <span className="text-sm text-slate-600">{name}</span>
-            <span className={`text-sm font-medium ${count > 0 ? 'text-slate-900' : 'text-slate-400'}`}>
-              {count}
-            </span>
+    <Panel title="Today's Work - Workflow Queues">
+      <div className="space-y-3">
+        {queues.map((queue: any) => (
+          <div key={queue.queue} className="border-b border-slate-100 pb-2 last:border-b-0">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-slate-800 capitalize">
+                {queue.queue?.replace(/_/g, ' ') ?? 'Unknown'}
+              </span>
+              <span className={`text-sm font-bold ${
+                queue.count > 0 ? 'text-slate-900' : 'text-slate-400'
+              }`}>
+                {queue.count}
+              </span>
+            </div>
+            
+            {queue.cases.length > 0 && (
+              <div className="space-y-1">
+                {queue.cases.slice(0, 3).map((caseItem: any) => (
+                  <div key={caseItem.id} className="flex items-center justify-between text-xs">
+                    <Link 
+                      href={`/cases/${caseItem.id}`}
+                      className="flex items-center gap-2 text-slate-700 hover:text-sky-700"
+                    >
+                      <span>{caseItem.patientId}</span>
+                      <StatusChip 
+                        variant={caseItem.urgency === 'STAT' ? 'critical' : 
+                                caseItem.urgency === 'PRIORITY' ? 'warning' : 'neutral'} 
+                        label={caseItem.urgency} 
+                        showDot={false}
+                        size="sm"
+                      />
+                    </Link>
+                    <div className="flex items-center gap-1">
+                      {caseItem.workflowState?.specimen_integrity?.state === 'active' && (
+                        <WorkflowStepChip state="active" />
+                      )}
+                      {caseItem.workflowState?.screening?.state === 'blocked' && (
+                        <WorkflowStepChip state="blocked" />
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {queue.cases.length > 3 && (
+                  <div className="text-xs text-slate-500 italic">
+                    +{queue.cases.length - 3} more cases
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -164,48 +237,8 @@ function QueueByWorkflowStagePanel({ cases }: { cases: CaseListItem[] }) {
   );
 }
 
-// Specimen Quality Panel
-function SpecimenQualityPanel() {
-  // Simplified - we don't have specimen details in list view
-  return (
-    <Panel title="Specimen Quality">
-      <p className="text-sm text-slate-500">View individual cases for specimen details</p>
-    </Panel>
-  );
-}
-
-// Recent Critical Communications Panel
-function RecentCriticalCommunicationsPanel() {
-  return (
-    <Panel title="Critical Communications">
-      <p className="text-sm text-slate-500">No recent critical communications</p>
-    </Panel>
-  );
-}
-
-// D-Dimer Consistency Panel
-function DDimerConsistencyPanel() {
-  return (
-    <Panel title="D-Dimer Consistency">
-      <div className="flex items-center gap-2">
-        <StatusChip variant="success" label="Platform aligned" />
-        <span className="text-xs text-slate-500">Last check: 2h ago</span>
-      </div>
-    </Panel>
-  );
-}
-
-// Protocol Notice Panel
-function ProtocolNoticePanel() {
-  return (
-    <Panel title="Protocol Notice">
-      <p className="text-sm text-slate-600">
-        DIC scoring: ISTH guidelines v2.1 active
-      </p>
-      <p className="mt-1 text-xs text-slate-500">Updated: 2024-03-15</p>
-    </Panel>
-  );
-}
+// Placeholder panels removed (TKT-0077) - SpecimenQualityPanel, RecentCriticalCommunicationsPanel, 
+// DDimerConsistencyPanel, and ProtocolNoticePanel were not providing operational value
 
 export function ClinicalDashboard({ cases }: ClinicalDashboardProps) {
   const openCases = cases.filter(c => c.status !== 'CLOSED');
@@ -249,17 +282,9 @@ export function ClinicalDashboard({ cases }: ClinicalDashboardProps) {
         <TurnaroundPressurePanel cases={cases} />
       </div>
 
-      {/* Row 2: Queue, Specimen, Communications */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <QueueByWorkflowStagePanel cases={cases} />
-        <SpecimenQualityPanel />
-        <RecentCriticalCommunicationsPanel />
-      </div>
-
-      {/* Row 3: D-Dimer, Protocol */}
-      <div className="grid gap-3 md:grid-cols-2">
-        <DDimerConsistencyPanel />
-        <ProtocolNoticePanel />
+      {/* Row 2: Workflow State Queues - TKT-0078 */}
+      <div className="grid gap-3 md:grid-cols-1">
+        <WorkflowStateQueuesPanel />
       </div>
 
       {/* ===== Visual Analytics Section ===== */}

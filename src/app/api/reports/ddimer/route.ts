@@ -11,7 +11,11 @@ export const GET = withPrisma(async (prisma) => {
   const mismatches: Array<{ caseId: string; patientId: string; resultUnit: string }> = [];
 
   cases.forEach((record) => {
-    const result = record.externalData.assays.dDimer;
+    const assays = record.externalData.assays;
+    if (!assays) {
+      return;
+    }
+    const result = assays.dDimer;
     if (!result) {
       return;
     }

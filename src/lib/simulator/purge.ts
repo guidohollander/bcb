@@ -1,4 +1,4 @@
-// CHG-0071 / CHG-0073: Purge synthetic cases utility
+// CHG-0071 / CHG-0073: Purge cases utility
 import { getPrismaClient } from '@/lib/db/prisma';
 
 export class SyntheticPurgeService {
@@ -11,15 +11,21 @@ export class SyntheticPurgeService {
       filter: { 'externalData.source': 'Simulator' },
       projection: { _id: 1 }
     }) as { cursor: { firstBatch: Array<{ _id: string }> } };
-    
+
     const ids = cases.cursor.firstBatch.map(c => c._id);
     if (ids.length === 0) return 0;
-    
+
     const result = await prisma.case.deleteMany({
       where: {
         id: { in: ids },
       },
     });
+    return result.count;
+  }
+
+  async deleteAllCases(): Promise<number> {
+    const prisma = await getPrismaClient();
+    const result = await prisma.case.deleteMany({});
     return result.count;
   }
 }

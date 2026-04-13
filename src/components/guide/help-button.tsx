@@ -13,10 +13,12 @@ import { useState } from 'react';
 import { useGuide } from '../providers/guide-provider';
 
 export function HelpButton() {
-  const { showHelpButton, openSystemIntroduction, resetOnboarding, dismissHelpButton } = useGuide();
+  const guideContext = useGuide();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  if (!showHelpButton) return null;
+  if (!guideContext || !guideContext.showHelpButton) return null;
+
+  const { openSystemIntroduction, resetOnboarding, dismissHelpButton } = guideContext;
 
   return (
     <div className="fixed bottom-4 right-4 z-40">

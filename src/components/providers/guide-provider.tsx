@@ -452,28 +452,30 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
 export function useGuide() {
   const context = useContext(GuideContext);
-  if (!context) {
-    throw new Error('useGuide must be used within GuideProvider');
-  }
   return context;
 }
 
 // Helper to detect current page for auto-starting guides
 export function usePageGuide(pageId: string) {
-  const { startGuide, seenPages, isFirstTimeUser } = useGuide();
-  
+  const guideContext = useGuide();
+
   useEffect(() => {
+    // Guard: if GuideProvider is not available (e.g., during loading/error states), skip
+    if (!guideContext) return;
+
+    const { startGuide, seenPages, isFirstTimeUser } = guideContext;
+
     // Don't show if already seen this page
     if (seenPages.includes(pageId)) return;
-    
+
     // For first-time users: wait for system intro to close, then show page guide
     // For returning users: show immediately
     const delay = isFirstTimeUser ? 2000 : 500;
-    
+
     const timer = setTimeout(() => {
       startGuide(pageId);
     }, delay);
-    
+
     return () => clearTimeout(timer);
-  }, [pageId, seenPages, isFirstTimeUser, startGuide]);
+  }, [pageId, guideContext]);
 }

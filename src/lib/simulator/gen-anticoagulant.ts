@@ -94,7 +94,7 @@ export function generateAnticoagulantQuestion(): SimulatedCasePayload {
   return {
     status: 'OPEN',
     urgency: randFloat(0, 1) < 0.25 ? 'STAT' : (randFloat(0, 1) < 0.6 ? 'PRIORITY' : 'ROUTINE'),
-    scenario: 'ANTICOAGULANT_QUESTION',
+    suggestedScenario: 'ANTICOAGULANT_QUESTION',
     externalData: {
       patientId,
       mrn: `MRN-${randInt(10000, 99999)}`,
@@ -124,10 +124,6 @@ export function generateAnticoagulantQuestion(): SimulatedCasePayload {
         thromboticRisk: randFloat(0, 1) < 0.35,
         location: pick(['Cardiology Unit', 'Haematology Clinic', 'General Medicine Ward', 'Emergency Department']),
       },
-      source: 'Simulator',
-      sourceType: 'Automated',
-      ingestionChannel: 'simulated-lis-feed',
-      synthetic: true,
     },
     internalComputed: {
       anticoagulantImpact: {

@@ -7,7 +7,10 @@ export const draftStorageKey = 'coagulation-buddy:new-case-draft';
 export const newCaseDraftSchema = z.object({
   status: z.enum(['OPEN', 'IN_PROGRESS', 'ESCALATED', 'CLOSED']),
   urgency: z.enum(['ROUTINE', 'PRIORITY', 'STAT']),
-  scenario: z.enum(['ABNORMAL_SCREENING', 'ANTICOAGULANT_QUESTION', 'MAJOR_HEMORRHAGE', 'SUSPECTED_DIC']),
+  // TKT-0082: Replace scenario first with reason for consult + machine-suggested scenario
+  reasonForConsult: z.string(),
+  suggestedScenario: z.enum(['ABNORMAL_SCREENING', 'ANTICOAGULANT_QUESTION', 'MAJOR_HEMORRHAGE', 'SUSPECTED_DIC']).optional(),
+  confirmedScenario: z.enum(['ABNORMAL_SCREENING', 'ANTICOAGULANT_QUESTION', 'MAJOR_HEMORRHAGE', 'SUSPECTED_DIC']).optional(),
   patientId: z.string(),
   mrn: z.string(),
   encounterId: z.string(),
@@ -32,6 +35,12 @@ export const newCaseDraftSchema = z.object({
   clotsObserved: z.boolean(),
   highHematocritFlag: z.boolean(),
   transportMinutes: z.string(),
+  // TKT-0082: Enhanced provenance fields
+  specimenSource: z.enum(['PERIPHERAL', 'CENTRAL_LINE', 'ARTERIAL', 'UNKNOWN']).optional(),
+  exactHematocrit: z.string().optional(),
+  processingDelayMinutes: z.string().optional(),
+  assayPlatform: z.enum(['SYSMEX', 'STAGO', 'IL', 'BECKMAN', 'OTHER', 'UNKNOWN']).optional(),
+  medicationHistorySourceConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN']).optional(),
   ptInrValue: z.string(),
   ptInrUnit: z.string(),
   apttValue: z.string(),
@@ -49,7 +58,10 @@ export type NewCaseDraft = z.infer<typeof newCaseDraftSchema>;
 export const blankNewCaseDraft: NewCaseDraft = {
   status: 'OPEN',
   urgency: 'PRIORITY',
-  scenario: 'ABNORMAL_SCREENING',
+  // TKT-0082: Replace scenario with reason for consult + suggested scenario
+  reasonForConsult: '',
+  suggestedScenario: undefined,
+  confirmedScenario: undefined,
   patientId: '',
   mrn: '',
   encounterId: '',
@@ -74,6 +86,12 @@ export const blankNewCaseDraft: NewCaseDraft = {
   clotsObserved: false,
   highHematocritFlag: false,
   transportMinutes: '30',
+  // TKT-0082: Enhanced provenance fields
+  specimenSource: undefined,
+  exactHematocrit: '',
+  processingDelayMinutes: '',
+  assayPlatform: undefined,
+  medicationHistorySourceConfidence: undefined,
   ptInrValue: '',
   ptInrUnit: 'ratio',
   apttValue: '',
@@ -129,7 +147,10 @@ const numericString = (label: string, options?: { min?: number; max?: number }) 
 export const stepOneSchema = newCaseDraftSchema.pick({
   status: true,
   urgency: true,
-  scenario: true,
+  // TKT-0082: Replace scenario with reason for consult + confirmed scenario
+  reasonForConsult: true,
+  suggestedScenario: true,
+  confirmedScenario: true,
   patientId: true,
   mrn: true,
   encounterId: true,
@@ -137,6 +158,8 @@ export const stepOneSchema = newCaseDraftSchema.pick({
 }).extend({
   patientId: requiredString('Patient ID'),
   mrn: requiredString('MRN'),
+  reasonForConsult: requiredString('Reason for consult'),
+  confirmedScenario: z.enum(['ABNORMAL_SCREENING', 'ANTICOAGULANT_QUESTION', 'MAJOR_HEMORRHAGE', 'SUSPECTED_DIC']).optional(),
 });
 
 export const stepTwoSchema = newCaseDraftSchema.pick({
@@ -163,6 +186,12 @@ export const stepThreeSchema = newCaseDraftSchema.pick({
   clotsObserved: true,
   highHematocritFlag: true,
   transportMinutes: true,
+  // TKT-0082: Enhanced provenance fields
+  specimenSource: true,
+  exactHematocrit: true,
+  processingDelayMinutes: true,
+  assayPlatform: true,
+  medicationHistorySourceConfidence: true,
 }).extend({
   collectionTime: requiredString('Collection time'),
   tubeType: requiredString('Tube type'),
@@ -247,7 +276,9 @@ export function buildCreateCasePayload(draft: NewCaseDraft) {
   return createCaseInputSchema.parse({
     status: draft.status,
     urgency: draft.urgency,
-    scenario: draft.scenario,
+    // TKT-0082: Use confirmed scenario or fall back to suggested scenario
+    scenario: draft.confirmedScenario || draft.suggestedScenario || 'ABNORMAL_SCREENING',
+    reasonForConsult: optionalString(draft.reasonForConsult),
     externalData: {
       patientId: draft.patientId.trim(),
       mrn: draft.mrn.trim(),
@@ -269,6 +300,12 @@ export function buildCreateCasePayload(draft: NewCaseDraft) {
         clotsObserved: draft.clotsObserved,
         highHematocritFlag: draft.highHematocritFlag,
         transportMinutes: Number(draft.transportMinutes),
+        // TKT-0082: Enhanced provenance fields
+        specimenSource: draft.specimenSource,
+        exactHematocrit: optionalNumber(draft.exactHematocrit || ''),
+        processingDelayMinutes: optionalNumber(draft.processingDelayMinutes || ''),
+        assayPlatform: draft.assayPlatform,
+        medicationHistorySourceConfidence: draft.medicationHistorySourceConfidence,
       },
       assays: {
         ...(optionalNumber(draft.ptInrValue) !== undefined

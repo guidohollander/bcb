@@ -23,6 +23,11 @@ export const screeningInputSchema = z.object({
   antiXaAvailable: z.boolean(),
   mixingStudyImmediate: z.boolean(),
   mixingStudyIncubated: z.boolean(),
+  // TKT-0080: Enhanced screening fields
+  confidenceLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  recommendedNextTest: z.enum(['NONE', 'MIXING_STUDY', 'ANTICOAGULANT_ASSESSMENT', 'FACTOR_ASSAY', 'INHIBITOR_SCREEN', 'DIC_PANEL']),
+  mixingTiming: z.enum(['NOW', 'LATER', 'NOT_REQUIRED']),
+  inhibitorSuspected: z.boolean(),
 });
 
 export const anticoagulantRequestSchema = workflowCaseIdSchema.extend({

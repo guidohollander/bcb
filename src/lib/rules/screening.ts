@@ -11,6 +11,11 @@ export type ScreeningInputs = {
   antiXaAvailable: boolean;
   mixingStudyImmediate: boolean;
   mixingStudyIncubated: boolean;
+  // TKT-0080: Enhanced screening fields
+  confidenceLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  recommendedNextTest: 'NONE' | 'MIXING_STUDY' | 'ANTICOAGULANT_ASSESSMENT' | 'FACTOR_ASSAY' | 'INHIBITOR_SCREEN' | 'DIC_PANEL';
+  mixingTiming: 'NOW' | 'LATER' | 'NOT_REQUIRED';
+  inhibitorSuspected: boolean;
   // Extended inputs for new patterns
   dDimerValue?: number; // ng/mL
   dDimerNormal?: boolean;
@@ -48,6 +53,11 @@ export interface ScreeningAssessment {
   reasons: string[];
   prompts: ReflexPrompt[];
   warnings?: string[];
+  // TKT-0080: Enhanced screening assessment
+  recommendedNextTest: 'NONE' | 'MIXING_STUDY' | 'ANTICOAGULANT_ASSESSMENT' | 'FACTOR_ASSAY' | 'INHIBITOR_SCREEN' | 'DIC_PANEL';
+  mixingTiming: 'NOW' | 'LATER' | 'NOT_REQUIRED';
+  inhibitorSuspected: boolean;
+  interpretation: string;
   deltaCheck?: {
     hasPrevious: boolean;
     significantChange: boolean;
@@ -186,6 +196,11 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
       reasons,
       prompts,
       warnings,
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'NONE',
+      mixingTiming: input.mixingTiming || 'NOT_REQUIRED',
+      inhibitorSuspected: input.inhibitorSuspected || false,
+      interpretation: 'Extended screening pattern detected - clinical correlation required.',
       deltaCheck: deltaCheck.significantChange ? deltaCheck : undefined
     };
   }
@@ -198,6 +213,11 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
       reasons: ['SIGNIFICANT_CHANGE_FROM_PREVIOUS_RESULT'],
       prompts: [{ action: 'Verify result and assess clinical urgency', priority: 'stat' }],
       warnings: deltaCheck.changes,
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'NONE',
+      mixingTiming: input.mixingTiming || 'NOT_REQUIRED',
+      inhibitorSuspected: input.inhibitorSuspected || false,
+      interpretation: 'Significant change from previous results detected - urgent clinical review required.',
       deltaCheck
     };
   }
@@ -210,7 +230,18 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
   
   if (pattern === 'NORMAL') {
     reasons.push('NO_SCREEN_ABNORMALITY');
-    return { pattern, confidence: 'high', reasons, prompts, deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined };
+    return { 
+      pattern, 
+      confidence: 'high', 
+      reasons, 
+      prompts, 
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'NONE',
+      mixingTiming: input.mixingTiming || 'NOT_REQUIRED',
+      inhibitorSuspected: input.inhibitorSuspected || false,
+      interpretation: 'No coagulation abnormality detected on screening tests.',
+      deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined 
+    };
   }
   
   if (pattern === 'ISOLATED_PT') {
@@ -223,6 +254,19 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
     if (input.anticoagulant === 'UNKNOWN') {
       warnings.push('Anticoagulant status unknown - interpretation may be unreliable');
     }
+    return {
+      pattern,
+      confidence: input.confidenceLevel.toLowerCase() as ConfidenceLevel,
+      reasons,
+      prompts,
+      warnings,
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'FACTOR_ASSAY',
+      mixingTiming: input.mixingTiming || 'NOT_REQUIRED',
+      inhibitorSuspected: input.inhibitorSuspected || false,
+      interpretation: 'Isolated PT prolongation suggests extrinsic pathway abnormality - consider factor VII deficiency or warfarin effect.',
+      deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined
+    };
   }
   
   if (pattern === 'ISOLATED_APTT') {
@@ -235,6 +279,20 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
       addPrompt(prompts, 'Perform incubated mixing study', ['MIXING_INCUBATED']);
     }
     addPrompt(prompts, 'Check thrombin time to exclude heparin contamination', ['TT']);
+    
+    return {
+      pattern,
+      confidence: input.confidenceLevel.toLowerCase() as ConfidenceLevel,
+      reasons,
+      prompts,
+      warnings,
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'MIXING_STUDY',
+      mixingTiming: input.mixingTiming || (anticoagulantBlocksMixing.has(input.anticoagulant) ? 'LATER' : 'NOW'),
+      inhibitorSuspected: input.inhibitorSuspected || true,
+      interpretation: 'Isolated aPTT prolongation suggests intrinsic pathway abnormality - mixing studies recommended to differentiate factor deficiency from inhibitors.',
+      deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined
+    };
   }
   
   if (pattern === 'BOTH_PROLONGED') {
@@ -245,16 +303,34 @@ export const assessScreening = (input: ScreeningInputs): ScreeningAssessment => 
       reasons.push('DOAC_PRESENT');
       addPrompt(prompts, 'Obtain anti-Xa levels based on drug class', ['ANTI_XA']);
     }
-    // Warning for bleeding risk
-    warnings.push('Combined prolongation carries high bleeding risk');
+    
+    return {
+      pattern,
+      confidence: input.confidenceLevel.toLowerCase() as ConfidenceLevel,
+      reasons,
+      prompts,
+      warnings,
+      // TKT-0080: Enhanced assessment fields
+      recommendedNextTest: input.recommendedNextTest || 'DIC_PANEL',
+      mixingTiming: input.mixingTiming || 'LATER',
+      inhibitorSuspected: input.inhibitorSuspected || false,
+      interpretation: 'Both PT and aPTT prolonged suggests multiple coagulation factor deficiencies, inhibitors, or consumptive coagulopathy - urgent assessment for DIC recommended.',
+      deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined
+    };
   }
   
+  // Fallback for any other patterns
   return {
     pattern,
-    confidence: calculateConfidence(input),
+    confidence: input.confidenceLevel.toLowerCase() as ConfidenceLevel,
     reasons,
     prompts,
     warnings: warnings.length > 0 ? warnings : undefined,
+    // TKT-0080: Enhanced assessment fields
+    recommendedNextTest: input.recommendedNextTest || 'NONE',
+    mixingTiming: input.mixingTiming || 'NOT_REQUIRED',
+    inhibitorSuspected: input.inhibitorSuspected || false,
+    interpretation: 'Screening pattern detected - clinical correlation required.',
     deltaCheck: deltaCheck.hasPrevious ? deltaCheck : undefined
   };
 };

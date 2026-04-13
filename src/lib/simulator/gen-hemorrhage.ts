@@ -23,7 +23,7 @@ export function generateMajorHemorrhage(): SimulatedCasePayload {
   return {
     status: 'ESCALATED',
     urgency: 'STAT',
-    scenario: 'MAJOR_HEMORRHAGE',
+    suggestedScenario: 'MAJOR_HEMORRHAGE',
     externalData: {
       patientId: genPatientId('MAJOR_HEMORRHAGE'),
       mrn: `MRN-HEM-${randInt(10000, 99999)}`,
@@ -67,10 +67,6 @@ export function generateMajorHemorrhage(): SimulatedCasePayload {
         dicRiskFactors: severity.fbgMax <= 1.0,
         location: pick(['Resus Bay 2', 'OT 3', 'ICU Bed 1', 'Trauma Bay']),
       },
-      source: 'Simulator',
-      sourceType: 'Automated',
-      ingestionChannel: 'simulated-lis-feed',
-      synthetic: true,
     },
     internalComputed: {
       flags: ['SYNTHETIC', 'MAJOR_HEMORRHAGE'],

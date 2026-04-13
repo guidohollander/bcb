@@ -41,7 +41,7 @@ export function generateSpecimenCaution(): SimulatedCasePayload {
   return {
     status: 'OPEN',
     urgency,
-    scenario: 'ABNORMAL_SCREENING',
+    suggestedScenario: 'SPECIMEN_CAUTION',
     externalData: {
       patientId: genPatientId('SPECIMEN_CAUTION'),
       mrn: `MRN-${randInt(10000, 99999)}`,
@@ -60,10 +60,6 @@ export function generateSpecimenCaution(): SimulatedCasePayload {
         notes: ISSUE_NOTES[issue],
         location: pick(['Emergency Department', 'General Medicine Ward', 'Outpatient Collection']),
       },
-      source: 'Simulator',
-      sourceType: 'Automated',
-      ingestionChannel: 'simulated-lis-feed',
-      synthetic: true,
     },
     internalComputed: {
       flags: ['SYNTHETIC', 'SPECIMEN_QUALITY_REVIEW'],

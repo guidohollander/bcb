@@ -54,21 +54,22 @@ function CaseIdentityPanel({ caseData }: { caseData: Case }) {
   );
 }
 
-// Interpretation Snapshot Panel
-function InterpretationSnapshotPanel({ caseData }: { caseData: Case }) {
+// Clinical Summary Panel - TKT-0079
+function ClinicalSummaryPanel({ caseData }: { caseData: Case }) {
   const workflows = caseData.workflows || {};
-  const hasSpecimen = !!workflows.specimenIntegrity;
-  const hasScreening = !!workflows.screening;
   const pattern = workflows.screening?.pattern;
   const specimenDecision = workflows.specimenIntegrity?.decision;
+  
+  const hasSpecimen = !!workflows.specimenIntegrity;
+  const hasScreening = !!workflows.screening;
   
   let riskLevel = 'Not assessed';
   let riskVariant: 'neutral' | 'warning' | 'critical' = 'neutral';
   
-  if (caseData.scenario === 'MAJOR_HEMORRHAGE') {
+  if (caseData.suggestedScenario === 'MAJOR_HEMORRHAGE') {
     riskLevel = 'Critical - Hemorrhage';
     riskVariant = 'critical';
-  } else if (caseData.scenario === 'SUSPECTED_DIC') {
+  } else if (caseData.suggestedScenario === 'SUSPECTED_DIC') {
     riskLevel = 'High - DIC Suspected';
     riskVariant = 'critical';
   } else if (pattern === 'BOTH_PROLONGED') {
@@ -269,7 +270,7 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
           { label: getCaseDisplayName(caseData) },
         ]}
         title={getCaseDisplayName(caseData)}
-        subtitle="Interpretation dossier"
+        subtitle="Clinical interpretation and next actions"
       />
 
       {/* Closed Case Banner */}
@@ -303,11 +304,11 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
         ]}
       />
 
-      {/* Top Row: Identity + Snapshot */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <CaseIdentityPanel caseData={caseData} />
-        <InterpretationSnapshotPanel caseData={caseData} />
-      </div>
+      {/* Clinical Summary - TKT-0079 */}
+      <ClinicalSummaryPanel caseData={caseData} />
+
+      {/* Case Identity */}
+      <CaseIdentityPanel caseData={caseData} />
 
       {/* Data Panels */}
       <ExternalDataSummary caseData={caseData} />

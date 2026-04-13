@@ -198,7 +198,7 @@ export function SpecimenTriageWorkflow({ initialCaseId, caseData: preloadedCaseD
       initialCaseId={initialCaseId}
       showResult={!!result}
       resultMode={getResultMode()}
-      resultTitle={result ? `Decision: ${result.decision.replace('_', ' ')}` : 'Result'}
+      resultTitle={result ? `Decision: ${result.decision?.replace(/_/g, ' ') ?? result.decision}` : 'Result'}
       resultRationale={result ? (
         <div className="space-y-2">
           <p className="font-medium">Reasons:</p>
@@ -210,7 +210,7 @@ export function SpecimenTriageWorkflow({ initialCaseId, caseData: preloadedCaseD
         </div>
       ) : undefined}
       resultNextActions={result?.nextActions}
-      resultStandardizedComment={result ? `Specimen ${result.decision.toLowerCase().replace('_', ' ')}: ${result.reasons.join(', ')}` : undefined}
+      resultStandardizedComment={result ? `Specimen ${result.decision?.toLowerCase()?.replace(/_/g, ' ') ?? result.decision}: ${result.reasons.join(', ')}` : undefined}
       onContinue={runTriage}
       onSaveResult={() => console.log('Save result')}
       onCopyResult={() => result && navigator.clipboard.writeText(`Specimen ${result.decision}: ${result.reasons.join(', ')}`)}

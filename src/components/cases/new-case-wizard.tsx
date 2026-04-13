@@ -24,7 +24,7 @@ type StepDefinition = {
 const steps: StepDefinition[] = [
   {
     title: 'Case identity',
-    description: 'Capture the identifiers, workflow status, urgency, and primary scenario.',
+    description: 'Capture the identifiers, workflow status, urgency, and clinical question.',
   },
   {
     title: 'Clinical context',
@@ -177,13 +177,31 @@ function StepOne({ draft, errors, onChange }: { draft: NewCaseDraft; errors: Fie
           <option value="STAT">Stat</option>
         </select>
       </Field>
-      <Field label="Scenario" htmlFor="scenario">
+      <Field label="Reason for Consult" htmlFor="reasonForConsult" error={errors.reasonForConsult}>
+        <textarea
+          id="reasonForConsult"
+          value={draft.reasonForConsult}
+          onChange={(event) => onChange({ reasonForConsult: event.target.value })}
+          placeholder="Describe the clinical question or reason for consultation..."
+          className="min-h-20 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+        />
+      </Field>
+      {draft.suggestedScenario && (
+        <Field label="Suggested Scenario" htmlFor="suggestedScenario">
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
+            <p className="text-sm font-medium text-sky-900">{draft.suggestedScenario.replace(/_/g, ' ').toLowerCase()}</p>
+            <p className="mt-1 text-xs text-sky-700">Based on your clinical question</p>
+          </div>
+        </Field>
+      )}
+      <Field label="Confirmed Scenario" htmlFor="confirmedScenario">
         <select
-          id="scenario"
-          value={draft.scenario}
-          onChange={(event) => onChange({ scenario: event.target.value as NewCaseDraft['scenario'] })}
+          id="confirmedScenario"
+          value={draft.confirmedScenario || ''}
+          onChange={(event) => onChange({ confirmedScenario: event.target.value as NewCaseDraft['confirmedScenario'] || undefined })}
           className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
         >
+          <option value="">Select scenario...</option>
           <option value="ABNORMAL_SCREENING">Abnormal Screening</option>
           <option value="ANTICOAGULANT_QUESTION">Anticoagulant Question</option>
           <option value="MAJOR_HEMORRHAGE">Major Hemorrhage</option>
@@ -257,24 +275,89 @@ function StepTwo({ draft, onChange }: { draft: NewCaseDraft; onChange: (next: Pa
 
 function StepThree({ draft, errors, onChange }: { draft: NewCaseDraft; errors: FieldErrors; onChange: (next: Partial<NewCaseDraft>) => void }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Field label="Collection time" htmlFor="collectionTime" error={errors.collectionTime}>
-        <TextInput id="collectionTime" type="datetime-local" value={draft.collectionTime} onChange={(value) => onChange({ collectionTime: value })} />
-      </Field>
-      <Field label="Tube type" htmlFor="tubeType" error={errors.tubeType}>
-        <TextInput id="tubeType" value={draft.tubeType} onChange={(value) => onChange({ tubeType: value })} />
-      </Field>
-      <Field label="Fill percentage" htmlFor="fillPercentage" error={errors.fillPercentage}>
-        <TextInput id="fillPercentage" type="number" value={draft.fillPercentage} onChange={(value) => onChange({ fillPercentage: value })} />
-      </Field>
-      <Field label="Transport minutes" htmlFor="transportMinutes" error={errors.transportMinutes}>
-        <TextInput id="transportMinutes" type="number" value={draft.transportMinutes} onChange={(value) => onChange({ transportMinutes: value })} />
-      </Field>
-      <div className="grid gap-3 md:col-span-2 md:grid-cols-2 xl:grid-cols-4">
-        <Checkbox id="lineDraw" label="Line draw" checked={draft.lineDraw} onChange={(value) => onChange({ lineDraw: value })} />
-        <Checkbox id="hemolysis" label="Hemolysis" checked={draft.hemolysis} onChange={(value) => onChange({ hemolysis: value })} />
-        <Checkbox id="clotsObserved" label="Clots observed" checked={draft.clotsObserved} onChange={(value) => onChange({ clotsObserved: value })} />
-        <Checkbox id="highHematocritFlag" label="High hematocrit flag" checked={draft.highHematocritFlag} onChange={(value) => onChange({ highHematocritFlag: value })} />
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg font-medium text-slate-900">Collection Details</h3>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Field label="Collection time" htmlFor="collectionTime" error={errors.collectionTime}>
+            <TextInput id="collectionTime" type="datetime-local" value={draft.collectionTime} onChange={(value) => onChange({ collectionTime: value })} />
+          </Field>
+          <Field label="Tube type" htmlFor="tubeType" error={errors.tubeType}>
+            <TextInput id="tubeType" value={draft.tubeType} onChange={(value) => onChange({ tubeType: value })} />
+          </Field>
+          <Field label="Fill percentage" htmlFor="fillPercentage" error={errors.fillPercentage}>
+            <TextInput id="fillPercentage" type="number" value={draft.fillPercentage} onChange={(value) => onChange({ fillPercentage: value })} />
+          </Field>
+          <Field label="Transport minutes" htmlFor="transportMinutes" error={errors.transportMinutes}>
+            <TextInput id="transportMinutes" type="number" value={draft.transportMinutes} onChange={(value) => onChange({ transportMinutes: value })} />
+          </Field>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-lg font-medium text-slate-900">Provenance Details</h3>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Field label="Specimen Source" htmlFor="specimenSource">
+            <select
+              id="specimenSource"
+              value={draft.specimenSource ?? ''}
+              onChange={(event) => onChange({ specimenSource: event.target.value as NewCaseDraft['specimenSource'] || undefined })}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
+            >
+              <option value="">Select source...</option>
+              <option value="PERIPHERAL">Peripheral</option>
+              <option value="CENTRAL_LINE">Central Line</option>
+              <option value="ARTERIAL">Arterial</option>
+              <option value="UNKNOWN">Unknown</option>
+            </select>
+          </Field>
+          <Field label="Exact Hematocrit" htmlFor="exactHematocrit">
+            <TextInput id="exactHematocrit" type="number" value={draft.exactHematocrit ?? ''} onChange={(value) => onChange({ exactHematocrit: value })} placeholder="e.g., 45.2" />
+          </Field>
+          <Field label="Processing Delay (minutes)" htmlFor="processingDelayMinutes">
+            <TextInput id="processingDelayMinutes" type="number" value={draft.processingDelayMinutes ?? ''} onChange={(value) => onChange({ processingDelayMinutes: value })} placeholder="e.g., 60" />
+          </Field>
+          <Field label="Assay Platform" htmlFor="assayPlatform">
+            <select
+              id="assayPlatform"
+              value={draft.assayPlatform || ''}
+              onChange={(event) => onChange({ assayPlatform: event.target.value as NewCaseDraft['assayPlatform'] || undefined })}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
+            >
+              <option value="">Select platform...</option>
+              <option value="SYSMEX">Sysmex</option>
+              <option value="STAGO">Stago</option>
+              <option value="IL">Instrumentation Laboratory</option>
+              <option value="BECKMAN">Beckman</option>
+              <option value="OTHER">Other</option>
+              <option value="UNKNOWN">Unknown</option>
+            </select>
+          </Field>
+          <Field label="Medication History Source Confidence" htmlFor="medicationHistorySourceConfidence">
+            <select
+              id="medicationHistorySourceConfidence"
+              value={draft.medicationHistorySourceConfidence || ''}
+              onChange={(event) => onChange({ medicationHistorySourceConfidence: event.target.value as NewCaseDraft['medicationHistorySourceConfidence'] || undefined })}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
+            >
+              <option value="">Select confidence...</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+              <option value="UNKNOWN">Unknown</option>
+            </select>
+          </Field>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-lg font-medium text-slate-900">Specimen Integrity Flags</h3>
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <Checkbox id="lineDraw" label="Line draw" checked={draft.lineDraw} onChange={(value) => onChange({ lineDraw: value })} />
+          <Checkbox id="hemolysis" label="Hemolysis" checked={draft.hemolysis} onChange={(value) => onChange({ hemolysis: value })} />
+          <Checkbox id="clotsObserved" label="Clots observed" checked={draft.clotsObserved} onChange={(value) => onChange({ clotsObserved: value })} />
+          <Checkbox id="highHematocritFlag" label="High hematocrit flag" checked={draft.highHematocritFlag} onChange={(value) => onChange({ highHematocritFlag: value })} />
+        </div>
       </div>
     </div>
   );

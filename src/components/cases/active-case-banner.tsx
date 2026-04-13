@@ -38,7 +38,7 @@ function formatAssayValue(
 
 function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-full border border-sky-100 bg-white/90 px-2.5 py-1 text-xs text-slate-700">
+    <div className="rounded-full border border-sky-100 bg-white/90 px-2 py-0.5 text-[11px] text-slate-700 whitespace-nowrap">
       <span className="font-semibold text-sky-800">{label}:</span> {value}
     </div>
   );
@@ -148,33 +148,34 @@ export function ActiveCaseBanner() {
 
   return (
     <div className="border-b border-sky-200 bg-sky-50/80">
-      <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:px-8">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">Active case context</p>
-              <p className="text-sm text-sky-900">{record ? getCaseDisplayName(record) : 'Active case'}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {record?.status !== 'CLOSED' ? (
-                <button
-                  type="button"
-                  onClick={handleCloseCase}
-                  disabled={isClosing}
-                  className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
-                >
-                  {isClosing ? 'Closing…' : 'Close case'}
-                </button>
-              ) : null}
-            </div>
-          </div>
-
           {record ? (
             <div className="space-y-2">
-              <CaseContextBannerFromCase caseData={record} compact />
+              <div className="flex items-center justify-between gap-2">
+                <CaseContextBannerFromCase caseData={record} compact />
+                {record?.status !== 'CLOSED' ? (
+                  <button
+                    type="button"
+                    onClick={handleCloseCase}
+                    disabled={isClosing}
+                    title={isClosing ? 'Closing…' : 'Close case'}
+                    className="flex h-7 w-7 items-center justify-center rounded-md border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 flex-shrink-0"
+                  >
+                    {isClosing ? (
+                      <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    ) : (
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </button>
+                ) : null}
+              </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                <SummaryCell label="Next" value={nextWorkflow?.label ?? 'Complete'} />
+              <div className="flex items-center gap-1">
                 <SummaryCell
                   label="Specimen"
                   value={formatEnumLabel(record.workflows?.specimenIntegrity?.decision)}

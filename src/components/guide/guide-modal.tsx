@@ -13,6 +13,10 @@
 import { useGuide } from '../providers/guide-provider';
 
 export function GuideModal() {
+  const guideContext = useGuide();
+
+  if (!guideContext) return null;
+
   const {
     currentGuide,
     currentStepIndex,
@@ -20,7 +24,7 @@ export function GuideModal() {
     nextStep,
     prevStep,
     closeGuide,
-  } = useGuide();
+  } = guideContext;
 
   if (!isGuideOpen || !currentGuide) return null;
 

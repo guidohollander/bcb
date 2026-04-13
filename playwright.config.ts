@@ -1,41 +1,39 @@
 /** CHG-0001: Playwright configuration */
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './playwright/tests',
-  timeout: 30 * 1000,
-  expect: {
-    timeout: 5000,
-  },
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 1 : undefined,
+  reporter: 'html',
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000',
-    headless: true,
-    actionTimeout: 5000,
-    navigationTimeout: 15000,
+    baseURL: 'http://localhost:3001',
     trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
   },
-  workers: process.env.CI ? 2 : undefined,
   projects: [
     {
       name: 'chromium',
-      use: { browserName: 'chromium' },
-    },
-    {
-      name: 'firefox',
-      use: { browserName: 'firefox' },
-    },
-    {
-      name: 'webkit',
-      use: { browserName: 'webkit' },
+      use: { 
+        ...devices['Desktop Chrome'],
+        headless: false, // Run headed for visibility
+      },
     },
   ],
-  reporter: [['html', { open: 'never' }], ['list']],
   webServer: {
-    command: 'npm run dev -- --hostname 127.0.0.1 --port 3000',
-    url: 'http://127.0.0.1:3000',
+    command: 'npm run dev',
+    url: 'http://localhost:3001',
     reuseExistingServer: !process.env.CI,
-    stdout: 'pipe',
-    stderr: 'pipe',
     timeout: 120 * 1000,
   },
+  // webServer: {
+  //   command: 'echo "Using existing server"',
+  //   url: 'http://localhost:3001',
+  //   reuseExistingServer: true,
+  //   stdout: 'pipe',
+  //   stderr: 'pipe',
+  //   timeout: 120 * 1000,
+  // },
 });

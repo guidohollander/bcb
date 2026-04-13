@@ -15,7 +15,7 @@ interface CaseContextBannerProps {
   patientId?: string;
   urgency: 'ROUTINE' | 'PRIORITY' | 'STAT';
   status: 'OPEN' | 'IN_PROGRESS' | 'ESCALATED' | 'CLOSED';
-  scenario: string;
+  scenario?: string;
   pattern?: string;
   specimenStatus?: string;
   anticoagulantStatus?: string;
@@ -69,17 +69,17 @@ export function CaseContextBanner({
         </div>
 
         {/* Scenario */}
-        <StatusChip 
-          variant="neutral" 
-          label={scenario.replace(/_/g, ' ')} 
+        <StatusChip
+          variant="neutral"
+          label={scenario?.replace(/_/g, ' ') ?? 'Unknown'}
           showDot={false}
         />
 
         {/* Pattern */}
         {pattern && (
-          <StatusChip 
-            variant="info" 
-            label={pattern.replace(/_/g, ' ')} 
+          <StatusChip
+            variant="info"
+            label={pattern?.replace(/_/g, ' ') ?? pattern}
             showDot={false}
           />
         )}
@@ -121,8 +121,8 @@ export function CaseContextBannerFromCase({
   const pattern = screeningWorkflow?.pattern;
 
   const anticoagulant = caseData.externalData?.anticoagulant;
-  const anticoagulantStatus = anticoagulant?.type !== 'NONE' 
-    ? anticoagulant?.type.replace(/_/g, ' ') 
+  const anticoagulantStatus = anticoagulant?.type !== 'NONE'
+    ? anticoagulant?.type?.replace(/_/g, ' ')
     : undefined;
 
   return (
@@ -131,7 +131,7 @@ export function CaseContextBannerFromCase({
       patientId={caseData.externalData?.patientId}
       urgency={caseData.urgency}
       status={caseData.status}
-      scenario={caseData.scenario}
+      scenario={caseData.suggestedScenario ?? undefined}
       pattern={pattern}
       specimenStatus={specimenStatus}
       anticoagulantStatus={anticoagulantStatus}

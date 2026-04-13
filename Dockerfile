@@ -16,9 +16,16 @@ COPY . .
 # Generate Prisma client for Alpine
 RUN npx prisma generate
 
+# Debug: Check schema and generated types
+RUN echo "=== SCHEMA CHECK ===" && \
+    cat prisma/schema.prisma | grep -A 3 "type AnticoagulantWorkflow" && \
+    echo "=== GENERATED TYPES ===" && \
+    cat node_modules/.prisma/client/index.d.ts | grep -B 2 -A 8 "allowTesting:" | head -15
+
 # Build the Next.js application
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+RUN rm -rf .next tsconfig.tsbuildinfo node_modules/.cache
 RUN npm run build
 
 # Production image

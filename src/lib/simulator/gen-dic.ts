@@ -15,7 +15,7 @@ export function generateSuspectedDIC(): SimulatedCasePayload {
   return {
     status: 'OPEN',
     urgency,
-    scenario: 'SUSPECTED_DIC',
+    suggestedScenario: 'SUSPECTED_DIC',
     externalData: {
       patientId: genPatientId('SUSPECTED_DIC'),
       mrn: `MRN-DIC-${randInt(10000, 99999)}`,
@@ -39,10 +39,6 @@ export function generateSuspectedDIC(): SimulatedCasePayload {
         dicRiskFactors: true,
         location: pick(['ICU Bed 4', 'ICU Bed 7', 'ED Resus', 'Haematology-Oncology Unit']),
       },
-      source: 'Simulator',
-      sourceType: 'Automated',
-      ingestionChannel: 'simulated-lis-feed',
-      synthetic: true,
     },
     internalComputed: {
       dicScore: {

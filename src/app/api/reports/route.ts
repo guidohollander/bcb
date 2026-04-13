@@ -30,22 +30,51 @@ function normalizeNulls(value: unknown): unknown {
 }
 
 export const GET = withPrisma(async (prisma) => {
-  const service = new CaseService(prisma);
-  const records = await service.listCases();
+  try {
+    const service = new CaseService(prisma);
+    const records = await service.listCases();
 
-  const cases: Array<ReturnType<typeof caseSchema.parse>> = [];
-  records.forEach((record) => {
-    const parsed = caseSchema.safeParse(normalizeNulls(record));
-    if (parsed.success) {
-      cases.push(parsed.data);
+    const cases: Array<ReturnType<typeof caseSchema.parse>> = [];
+    let validationErrors = 0;
+
+    records.forEach((record) => {
+      try {
+        const normalized = normalizeNulls(record);
+        const parsed = caseSchema.safeParse(normalized);
+        if (parsed.success) {
+          cases.push(parsed.data);
+        } else {
+          validationErrors++;
+          // Log full details in development to identify schema drift
+          if (process.env.NODE_ENV === 'development') {
+            console.warn(`[Reports API] Case ${record.id ?? 'unknown'} validation failed:`,
+              parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', '));
+          }
+        }
+      } catch (e) {
+        validationErrors++;
+        console.warn('[Reports API] Case normalization failed:', e);
+      }
+    });
+
+    // Log summary in development
+    if (process.env.NODE_ENV === 'development' && validationErrors > 0) {
+      console.warn(`[Reports API] ${validationErrors}/${records.length} cases failed validation`);
     }
-  });
 
-  return NextResponse.json({
-    data: {
-      specimenRejectionsPareto: aggregateSpecimenRejectionPareto(cases),
-      criticalCallRunChart: aggregateCriticalCallRunChart(cases),
-      skippedRecords: Math.max(0, records.length - cases.length),
-    },
-  });
+    // Return data even if some cases failed validation
+    return NextResponse.json({
+      data: {
+        specimenRejectionsPareto: aggregateSpecimenRejectionPareto(cases),
+        criticalCallRunChart: aggregateCriticalCallRunChart(cases),
+        skippedRecords: validationErrors,
+      },
+    });
+  } catch (error) {
+    console.error('Reports API error:', error);
+    return NextResponse.json(
+      { error: 'Failed to generate reports', details: String(error) },
+      { status: 500 }
+    );
+  }
 });

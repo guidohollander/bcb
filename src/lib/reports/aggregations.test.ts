@@ -9,7 +9,7 @@ const baseCase: Case = {
   updatedAt: new Date('2026-04-11T10:00:00.000Z'),
   status: 'OPEN',
   urgency: 'PRIORITY',
-  scenario: 'ABNORMAL_SCREENING',
+  suggestedScenario: 'ABNORMAL_SCREENING',
   externalData: {
     patientId: 'PAT-001',
     mrn: 'MRN-001',

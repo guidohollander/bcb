@@ -1,7 +1,11 @@
+'use client';
+
 // CHG-0063: Secondary reports section with compact analytical emphasis
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { formatEnumLabel } from '@/components/cases/cases-list-view-model';
 import { ErrorState } from '@/components/ui/status-states';
+import { CardSkeleton, Skeleton } from '@/components/design-system/skeleton';
 
 type ReportsPayload = {
   specimenRejectionsPareto: {
@@ -28,20 +32,17 @@ type ReportsPayload = {
   skippedRecords?: number;
 };
 
-async function fetchReports(): Promise<ReportsPayload | null> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://127.0.0.1:3000';
-
-  try {
-    const response = await fetch(`${baseUrl}/api/reports`, { cache: 'no-store' });
-    if (!response.ok) {
-      return null;
-    }
-
-    const payload = (await response.json()) as { data?: ReportsPayload };
-    return payload.data ?? null;
-  } catch {
-    return null;
-  }
+function fetchReports(): Promise<ReportsPayload | null> {
+  // Use relative URL to avoid CORS issues between localhost and 127.0.0.1
+  return fetch('/api/reports', { cache: 'no-store' })
+    .then((response) => {
+      if (!response.ok) {
+        return null;
+      }
+      return response.json() as Promise<{ data?: ReportsPayload }>;
+    })
+    .then((payload) => payload?.data ?? null)
+    .catch(() => null);
 }
 
 function ParetoSection({ report }: { report: ReportsPayload['specimenRejectionsPareto'] }) {
@@ -105,8 +106,40 @@ function RunChartSection({ report }: { report: ReportsPayload['criticalCallRunCh
   );
 }
 
-export async function ReportsDashboard() {
-  const report = await fetchReports();
+export function ReportsDashboard() {
+  const [report, setReport] = useState<ReportsPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
+    fetchReports().then((data) => {
+      if (!cancelled) {
+        setReport(data);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <div className="mb-4 px-0.5">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="mt-1 h-3 w-64" />
+        </div>
+        <div className="grid gap-3 xl:grid-cols-2">
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
@@ -118,8 +151,9 @@ export async function ReportsDashboard() {
       {report ? (
         <>
           {report.skippedRecords && report.skippedRecords > 0 ? (
-            <section className="mb-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+            <section className="mb-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900" data-testid="skipped-records-warning">
               Report normalization skipped {report.skippedRecords} record(s) with invalid structure.
+              Check console for validation details.
             </section>
           ) : null}
           <div className="grid gap-3 xl:grid-cols-2">

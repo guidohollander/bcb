@@ -80,7 +80,7 @@ function hasActiveAnticoagulant(caseData: Case) {
 
 function isDicRelevant(caseData: Case, screeningPattern?: string) {
   return (
-    caseData.scenario === 'SUSPECTED_DIC'
+    caseData.suggestedScenario === 'SUSPECTED_DIC'
     || Boolean(caseData.externalData?.clinicalContext?.dicRiskFactors)
     || screeningPattern === 'BOTH_PROLONGED'
   );
@@ -88,7 +88,7 @@ function isDicRelevant(caseData: Case, screeningPattern?: string) {
 
 function isHemorrhageRelevant(caseData: Case) {
   return (
-    caseData.scenario === 'MAJOR_HEMORRHAGE'
+    caseData.suggestedScenario === 'MAJOR_HEMORRHAGE'
     || caseData.alerts?.some((alert) => alert.type === 'MAJOR_HEMORRHAGE')
   );
 }
@@ -155,7 +155,7 @@ export function getWorkflowStepStateMap(caseData?: Case, activeStep?: WorkflowRo
   const workflows = caseData.workflows ?? {};
   const specimenDecision = workflows.specimenIntegrity?.decision;
   const screeningPattern = workflows.screening?.pattern;
-  const anticoagulantRelevant = hasActiveAnticoagulant(caseData) || caseData.scenario === 'ANTICOAGULANT_QUESTION';
+  const anticoagulantRelevant = hasActiveAnticoagulant(caseData) || caseData.suggestedScenario === 'ANTICOAGULANT_QUESTION';
   const dicRelevant = isDicRelevant(caseData, screeningPattern);
   const hemorrhageRelevant = isHemorrhageRelevant(caseData);
 
@@ -208,14 +208,14 @@ export function getWorkflowStepStateMap(caseData?: Case, activeStep?: WorkflowRo
       state: 'skipped',
       blockedReason: 'No DIC context is documented for this case.',
     };
-  } else if (!workflows.screening && caseData.scenario !== 'SUSPECTED_DIC') {
+  } else if (!workflows.screening && caseData.suggestedScenario !== 'SUSPECTED_DIC') {
     dic = {
       state: activeStep === 'dic' ? 'active' : 'blocked',
       blockedReason: 'Complete screening first unless this is already a suspected DIC presentation.',
     };
   } else if (activeStep === 'dic') {
     dic = { state: 'active' };
-  } else if (caseData.scenario === 'SUSPECTED_DIC') {
+  } else if (caseData.suggestedScenario === 'SUSPECTED_DIC') {
     dic = { state: 'urgent' };
   }
 

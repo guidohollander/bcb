@@ -36,7 +36,7 @@ export interface SimulatorStats {
 export interface SimulatedCasePayload {
   status: string;
   urgency: string;
-  scenario: string;
+  suggestedScenario: string;
   externalData: Record<string, unknown>;
   internalComputed?: Record<string, unknown>;
   workflows?: Record<string, unknown>;

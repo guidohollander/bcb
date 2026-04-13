@@ -70,7 +70,7 @@ export function CaseStatusChip({ status }: { status: 'OPEN' | 'IN_PROGRESS' | 'E
     ESCALATED: 'critical',
     CLOSED: 'success',
   };
-  return <StatusChip variant={map[status]} label={status.replace('_', ' ')} />;
+  return <StatusChip variant={map[status]} label={status?.replace('_', ' ') ?? status} />;
 }
 
 export function WorkflowStepChip({ 

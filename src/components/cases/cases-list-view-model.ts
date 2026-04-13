@@ -119,7 +119,10 @@ export function buildCaseListViewModel(
   };
 }
 
-export function formatEnumLabel(value: string) {
+export function formatEnumLabel(value?: string | null) {
+  if (!value) {
+    return 'Unknown';
+  }
   return value
     .toLowerCase()
     .split('_')

@@ -11,6 +11,10 @@ describe('assessScreening', () => {
     antiXaAvailable: true,
     mixingStudyImmediate: false,
     mixingStudyIncubated: false,
+    confidenceLevel: 'HIGH' as const,
+    recommendedNextTest: 'NONE' as const,
+    mixingTiming: 'NOT_REQUIRED' as const,
+    inhibitorSuspected: false,
   };
 
   it('returns normal pattern when no prolongations', () => {

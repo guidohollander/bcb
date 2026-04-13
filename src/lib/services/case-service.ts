@@ -48,7 +48,7 @@ export class CaseService {
   async listCases() {
     return this.prisma.case.findMany({
       where: { archived: false },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { id: 'desc' },
     });
   }
 

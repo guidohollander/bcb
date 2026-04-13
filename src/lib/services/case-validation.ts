@@ -5,7 +5,9 @@ import { caseSchema } from '../../domains/cases';
 export const createCaseInputSchema = caseSchema.pick({
   status: true,
   urgency: true,
-  scenario: true,
+  suggestedScenario: true,
+  // TKT-0082: Add reason for consult field
+  reasonForConsult: true,
   externalData: true,
 });
 

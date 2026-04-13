@@ -6,8 +6,21 @@ import { screeningRequestSchema } from '../../../../lib/workflows/dto';
 import { WorkflowOrchestrator } from '../../../../lib/workflows/orchestrator';
 
 export const POST = withPrisma(async (prisma, request: NextRequest) => {
-  const { caseId, input } = screeningRequestSchema.parse(await request.json());
-  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
-  const updated = await orchestrator.runScreening(caseId, input);
-  return NextResponse.json({ data: updated });
+  try {
+    const body = await request.json();
+    const { caseId, input } = screeningRequestSchema.parse(body);
+    const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
+    const updated = await orchestrator.runScreening(caseId, input);
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error('Screening workflow error:', error);
+    return NextResponse.json(
+      { 
+        error: 'Screening workflow failed', 
+        details: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      },
+      { status: 500 }
+    );
+  }
 });

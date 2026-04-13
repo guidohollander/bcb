@@ -1,12 +1,14 @@
 'use client';
 
-// Clinical Workflows Landing - Operational awareness with stage map
+// Clinical Workflows Landing - Queue and launch surface
+// Refactored to use shared workflow navigation (TKT-0076, TKT-0078)
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/design-system/page-header';
 import { WorkflowStepChip } from '@/components/design-system/status-chip';
+import { getWorkflowNavigation } from '@/lib/workflow-navigation';
 import type { Case } from '@/domains/cases';
 
 type WorkflowStep = {
@@ -14,7 +16,7 @@ type WorkflowStep = {
   name: string;
   description: string;
   href: string;
-  state: 'not_started' | 'active' | 'blocked' | 'completed' | 'urgent';
+  state: 'not_started' | 'active' | 'blocked' | 'completed' | 'urgent' | 'skipped';
 };
 
 interface ClinicalWorkflowsProps {
@@ -59,6 +61,7 @@ function WorkflowProgressSummary({ steps }: { steps: WorkflowStep[] }) {
   const completed = steps.filter(s => s.state === 'completed').length;
   const active = steps.filter(s => s.state === 'active' || s.state === 'urgent').length;
   const blocked = steps.filter(s => s.state === 'blocked').length;
+  const skipped = steps.filter(s => s.state === 'skipped').length;
   const total = steps.length;
   
   return (
@@ -69,7 +72,7 @@ function WorkflowProgressSummary({ steps }: { steps: WorkflowStep[] }) {
             Workflow Progress: <span className="text-slate-900">{completed}</span> of {total} completed
           </p>
           <p className="text-xs text-slate-500">
-            {active > 0 ? `${active} ready to run` : blocked > 0 ? `${blocked} waiting on previous steps` : 'All workflows accessible'}
+            {active > 0 ? `${active} ready to run` : blocked > 0 ? `${blocked} waiting on previous steps` : skipped > 0 ? `${skipped} not applicable` : 'All workflows accessible'}
           </p>
         </div>
         <div className="flex gap-1">
@@ -81,6 +84,7 @@ function WorkflowProgressSummary({ steps }: { steps: WorkflowStep[] }) {
                 step.state === 'active' ? 'bg-sky-500' :
                 step.state === 'urgent' ? 'bg-rose-500' :
                 step.state === 'blocked' ? 'bg-slate-300' :
+                step.state === 'skipped' ? 'bg-slate-200' :
                 'bg-slate-200'
               }`}
               title={`${i + 1}. ${step.name}: ${step.state}`}
@@ -117,6 +121,7 @@ function WorkflowStageMap({
               step.state === 'completed' ? 'border-emerald-200 bg-emerald-50/30' :
               step.state === 'blocked' ? 'border-slate-300 bg-slate-100 opacity-75' :
               step.state === 'urgent' ? 'border-rose-400 bg-rose-50 ring-1 ring-rose-200' :
+              step.state === 'skipped' ? 'border-slate-200 bg-slate-50 opacity-50' :
               'border-slate-200 bg-white'
             }`}
           >
@@ -125,14 +130,15 @@ function WorkflowStageMap({
               step.state === 'active' ? 'bg-sky-100 text-sky-700' :
               step.state === 'urgent' ? 'bg-rose-100 text-rose-700' :
               step.state === 'blocked' ? 'bg-slate-200 text-slate-500' :
+              step.state === 'skipped' ? 'bg-slate-100 text-slate-400' :
               'bg-slate-100 text-slate-600'
             }`}>
-              {step.state === 'completed' ? '✓' : index + 1}
+              {step.state === 'completed' ? '✓' : step.state === 'skipped' ? '⊘' : index + 1}
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2">
                 <h3 className={`font-medium ${
-                  step.state === 'blocked' ? 'text-slate-500' : 'text-slate-900'
+                  step.state === 'blocked' || step.state === 'skipped' ? 'text-slate-500' : 'text-slate-900'
                 }`}>{step.name}</h3>
                 <WorkflowStepChip state={step.state} />
                 {isNext && (
@@ -142,7 +148,7 @@ function WorkflowStageMap({
                 )}
               </div>
               <p className={`text-sm ${
-                step.state === 'blocked' ? 'text-slate-400' : 'text-slate-500'
+                step.state === 'blocked' || step.state === 'skipped' ? 'text-slate-400' : 'text-slate-500'
               }`}>{step.description}</p>
             </div>
             <div className="flex gap-2">
@@ -155,12 +161,15 @@ function WorkflowStageMap({
                     ? 'border-sky-500 bg-sky-600 text-white hover:bg-sky-700 shadow-sm' :
                   step.state === 'blocked'
                     ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed' :
+                  step.state === 'skipped'
+                    ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed' :
                     'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {step.state === 'completed' ? 'Review' : 
                  step.state === 'active' || step.state === 'urgent' ? 'Start →' : 
-                 step.state === 'blocked' ? 'Locked' : 'Open'}
+                 step.state === 'blocked' ? 'Locked' : 
+                 step.state === 'skipped' ? 'Skip' : 'Open'}
               </Link>
             </div>
           </div>
@@ -241,37 +250,23 @@ export function ClinicalWorkflows({ cases, selectedCase: serverCase }: ClinicalW
   // Use server case if available, otherwise client case
   const selectedCase = serverCase || clientCase;
   
-  // Calculate step states based on selected case workflows
+  // Use shared workflow navigation to calculate step states
+  const sharedNavigation = getWorkflowNavigation(selectedCase);
   const stepsWithState: WorkflowStep[] = workflowSteps.map(step => {
-    if (!selectedCase) {
-      return { ...step, state: 'not_started' };
-    }
+    // Map local step IDs to shared navigation step IDs
+    const stepMapping: Record<string, string> = {
+      'triage': 'specimen_integrity',
+      'screening': 'screening',
+      'anticoagulant': 'anticoagulant',
+      'dic': 'dic',
+      'hemorrhage': 'hemorrhage',
+    };
     
-    // Determine state based on case workflows
-    const workflows = selectedCase.workflows || {};
-    let state: WorkflowStep['state'] = 'not_started';
+    const sharedStepId = stepMapping[step.id];
+    const sharedStep = sharedNavigation.find(s => s.id === sharedStepId);
     
-    switch (step.id) {
-      case 'triage':
-        state = workflows.specimenIntegrity ? 'completed' : 'active';
-        break;
-      case 'screening':
-        if (workflows.screening) state = 'completed';
-        else state = workflows.specimenIntegrity ? 'active' : 'blocked';
-        break;
-      case 'anticoagulant':
-        if (workflows.anticoagulant) state = 'completed';
-        else state = workflows.screening ? 'active' : 'blocked';
-        break;
-      case 'dic':
-        if (workflows.dic) state = 'completed';
-        else state = selectedCase.scenario === 'SUSPECTED_DIC' ? 'urgent' : 'not_started';
-        break;
-      case 'hemorrhage':
-        if (workflows.hemorrhage) state = 'completed';
-        else state = selectedCase.scenario === 'MAJOR_HEMORRHAGE' ? 'urgent' : 'not_started';
-        break;
-    }
+    // Convert shared state to local state format
+    const state = sharedStep ? sharedStep.state as WorkflowStep['state'] : 'not_started';
     
     return { ...step, state };
   });
@@ -280,8 +275,8 @@ export function ClinicalWorkflows({ cases, selectedCase: serverCase }: ClinicalW
     <div className="space-y-4">
       <PageHeader
         breadcrumbs={[{ label: 'Workflows', href: '/workflows' }]}
-        title="Workflow Modules"
-        subtitle="Clinical decision support workflows"
+        title="Workflow Queue & Launch"
+        subtitle="Active case workflows and next actions"
       />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">

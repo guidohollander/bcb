@@ -69,6 +69,10 @@ export function genEncounterId(scenario: ScenarioKey): string {
   return `${SCENARIO_PREFIXES[scenario]}-${Date.now().toString(36)}-${randInt(100, 999)}`;
 }
 
+const SPECIMEN_SOURCES = ['PERIPHERAL', 'CENTRAL_LINE', 'ARTERIAL', 'UNKNOWN'] as const;
+const ASSAY_PLATFORMS = ['SYSMEX', 'STAGO', 'IL', 'BECKMAN', 'OTHER', 'UNKNOWN'] as const;
+const SOURCE_CONFIDENCES = ['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as const;
+
 export function baseSpecimen(overrides: Partial<{
   lineDraw: boolean;
   hemolysis: boolean;
@@ -76,15 +80,29 @@ export function baseSpecimen(overrides: Partial<{
   highHematocritFlag: boolean;
   fillPercentage: number;
   transportMinutes: number;
+  specimenSource: string;
+  exactHematocrit: number;
+  processingDelayMinutes: number;
+  assayPlatform: string;
+  medicationHistorySourceConfidence: string;
 }> = {}): Record<string, unknown> {
+  const useLineDraw = overrides.lineDraw ?? false;
+  const hematocrit = overrides.exactHematocrit ?? randFloat(35, 50);
+
   return {
     collectionTime: new Date(),
     tubeType: 'citrate',
     fillPercentage: overrides.fillPercentage ?? randFloat(92, 100),
-    lineDraw: overrides.lineDraw ?? false,
+    lineDraw: useLineDraw,
     hemolysis: overrides.hemolysis ?? false,
     clotsObserved: overrides.clotsObserved ?? false,
-    highHematocritFlag: overrides.highHematocritFlag ?? false,
+    highHematocritFlag: overrides.highHematocritFlag ?? (hematocrit > 55),
     transportMinutes: overrides.transportMinutes ?? randInt(10, 35),
+    // TKT-0082: Enhanced provenance fields
+    specimenSource: overrides.specimenSource ?? (useLineDraw ? pick(['CENTRAL_LINE', 'ARTERIAL']) : 'PERIPHERAL'),
+    exactHematocrit: hematocrit,
+    processingDelayMinutes: overrides.processingDelayMinutes ?? randInt(0, 45),
+    assayPlatform: overrides.assayPlatform ?? pick(ASSAY_PLATFORMS),
+    medicationHistorySourceConfidence: overrides.medicationHistorySourceConfidence ?? pick(SOURCE_CONFIDENCES),
   };
 }

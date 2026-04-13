@@ -111,7 +111,7 @@ export function CaseSummarySection({ record }: { record: Case }) {
               {formatEnumLabel(record.urgency)}
             </span>
             <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
-              {formatEnumLabel(record.scenario)}
+              {formatEnumLabel(record.suggestedScenario)}
             </span>
             {record.archived ? (
               <span className="rounded-full bg-rose-100 px-3 py-1 font-medium text-rose-800">Archived</span>

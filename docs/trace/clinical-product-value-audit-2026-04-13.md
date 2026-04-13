@@ -359,6 +359,34 @@ Clinical value: high
 4. Rebuild DIC into a context-aware assessment module with real trend handling.
 5. Recast Major Hemorrhage into an operational lab-support board.
 
+## Implementation Tickets Created
+
+### Urgent Codebase Risks (MVP Phase)
+- [[TKT-0075]] - Fix Screening Pattern Persistence Schema Mismatch (Critical)
+- [[TKT-0076]] - Remove Duplicate Workflow Logic from Landing Page (High)
+- [[TKT-0077]] - Remove Dashboard Placeholder Panels (High)
+
+### High-Value Medium Complexity (MVP Phase)
+- [[TKT-0078]] - Unify Workflow Navigation and Dashboard Queue Logic (High)
+- [[TKT-0079]] - Enhance Case Detail with Clinical Summary (High)
+- [[TKT-0080]] - Deepen Screening Interpretation with Next-Test Planning (High)
+- [[TKT-0081]] - Enhance Anticoagulant Interference with Assay-Specific Guidance (High)
+
+### Medium Value (MVP Phase)
+- [[TKT-0082]] - Upgrade New Case Intake with Clinical Question and Provenance (Medium)
+- [[TKT-0083]] - Refine Specimen Integrity Form as Review-and-Confirmation (Medium)
+
+### High Complexity (Future Phases)
+- [[TKT-0084]] - Evolve DIC Scoring to DIC Assessment Module (Low, Greenfield Phase)
+- [[TKT-0085]] - Recast Major Hemorrhage as MHP Lab Support Board (Low, Greenfield Phase)
+
+## Cost-Effective Implementation Strategy
+
+**Phase 1 (Immediate - Codebase Risks):** Fix schema mismatches and remove technical debt
+**Phase 2 (High-Value Wins):** Workflow navigation, screening, anticoagulant enhancements
+**Phase 3 (Core Experience):** Case detail, intake improvements
+**Phase 4 (Future):** DIC and hemorrhage modules
+
 ## Source links
 
 - Canon: `docs/canon/project.canon.md`

@@ -118,8 +118,8 @@ export function WorkflowModuleShell({
   const dicRelevant = workflows.screening?.pattern === 'BOTH_PROLONGED';
   
   // Hemorrhage is relevant if active bleeding scenario
-  const hemorrhageRelevant = caseData?.scenario?.includes('hemorrhage') || 
-                             caseData?.scenario?.includes('bleeding');
+  const hemorrhageRelevant = caseData?.suggestedScenario?.includes('hemorrhage') || 
+                             caseData?.suggestedScenario?.includes('bleeding');
   
   const stepStates: Record<WorkflowStep, StepState | StepInfo> = {
     specimen_integrity: workflows.specimenIntegrity 

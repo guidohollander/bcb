@@ -1,0 +1,43 @@
+make sure that the deployment script is updated so it is handled correctly in new deployments
+
+is the correct version taken from the registry?
+
+> [builder 8/8] RUN npm run build:
+0.522 
+0.522 > coagulation-buddy@0.1.0 build
+0.522 > next build
+0.522 
+2.018    ▲ Next.js 15.5.15
+2.019
+2.082    Creating an optimized production build ...
+20.90  ✓ Compiled successfully in 17.5s
+20.93    Skipping linting
+20.93    Checking validity of types ...
+37.31 Failed to compile.
+37.31
+37.31 ./src/components/workflows/anticoagulant-form.tsx:304:123
+37.31 Type error: Property 'interpretiveComment' does not exist on type '{ allowTesting: boolean; rationale: string; requiredActions: string[]; exposureType?: "NONE" | "DOAC_APIXABAN" | "DOAC_RIVAROXABAN" | "DOAC_DABIGATRAN" | "UFH" | "LMWH" | "WARFARIN" | "UNKNOWN" | undefined; }'.
+37.31
+37.31   302 |       actionDisabled={isSubmitting}
+37.31   303 |       error={error ?? fieldError}
+37.31 > 304 |       result={result ? <ResultCard result={result} caseId={form.caseId} savedComment={caseData?.workflows?.anticoagulant?.interpretiveComment} /> : null}
+37.31       |                                                                                                                           ^
+37.31   305 |     >
+37.31   306 |       <div className="space-y-6">
+37.31   307 |         <div>
+37.40 Next.js build worker exited with code: 1 and signal: null
+------
+Dockerfile:22
+--------------------
+  20 |     ENV NEXT_TELEMETRY_DISABLED=1
+  21 |     ENV NODE_ENV=production
+  22 | >>> RUN npm run build
+  23 |
+  24 |     # Production image
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c npm run build" did not complete successfully: exit code: 1
+
+What's next:
+    Debug this build failure with Gordon → docker ai "help me fix this build failure"
+Docker build failed!
+PS C:\dev\js\bcb> .\deploy.ps1

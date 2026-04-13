@@ -32,7 +32,7 @@ export function generateAbnormalScreening(): SimulatedCasePayload {
   return {
     status: 'OPEN',
     urgency: randFloat(0, 1) < 0.6 ? 'PRIORITY' : 'ROUTINE',
-    scenario: 'ABNORMAL_SCREENING',
+    suggestedScenario: 'ABNORMAL_SCREENING',
     externalData: {
       patientId,
       mrn: `MRN-${randInt(10000, 99999)}`,
@@ -57,10 +57,6 @@ export function generateAbnormalScreening(): SimulatedCasePayload {
         bleedingSymptoms: randFloat(0, 1) < 0.3,
         location: pick([...ED_LOCATIONS, 'Pre-operative Clinic', 'Haematology Outpatient']),
       },
-      source: 'Simulator',
-      sourceType: 'Automated',
-      ingestionChannel: 'simulated-lis-feed',
-      synthetic: true,
     },
     internalComputed: {
       flags: ['SYNTHETIC', 'SCREENING_REVIEW'],
@@ -75,6 +71,12 @@ export function generateAbnormalScreening(): SimulatedCasePayload {
           : ['Perform immediate mixing study', 'Perform incubated mixing study'],
         ttPrompt: pattern === 'ISOLATED_APTT',
         antiXaPrompt: false,
+        // TKT-0080: Enhanced screening fields
+        confidenceLevel: pattern === 'BOTH_PROLONGED' ? 'MEDIUM' : 'HIGH',
+        recommendedNextTest: pattern === 'ISOLATED_PT' ? 'MIXING_STUDY' : 'ANTICOAGULANT_ASSESSMENT',
+        mixingTiming: pattern === 'ISOLATED_PT' ? 'LATER' : 'NOW',
+        inhibitorSuspected: pattern === 'ISOLATED_APTT' && Math.random() < 0.3,
+        clinicalInterpretation: `Abnormal coagulation screen: ${pattern.replace(/_/g, ' ').toLowerCase()}. Review and reflex testing recommended.`,
       },
     },
     standardizedOutputs: { comments: ['Automated screening abnormality detected. Awaiting laboratory review.'] },
