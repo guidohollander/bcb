@@ -369,7 +369,7 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
       }}
       actionDisabled={isSubmitting}
       error={error ?? fieldError}
-      result={result ? <ScreeningResultCard result={result} caseId={form.caseId} savedComment={caseData?.workflows?.screening?.interpretiveComment} /> : null}
+      result={result ? <ScreeningResultCard result={result} caseId={form.caseId} savedComment={caseData?.workflows?.screening?.interpretiveComment ?? undefined} /> : null}
       secondaryContent={<MixingStudyPanel />}
     >
       <div className="space-y-6">

@@ -379,7 +379,7 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
       actionDisabled={isSubmitting}
       error={submitError ?? fieldError}
       primaryTone="rose"
-      result={result ? <ResultPanel result={result} elapsedSeconds={elapsedSeconds} caseId={form.caseId} callLogCount={callLog.length} savedComment={caseData?.workflows?.hemorrhage?.interpretiveComment} /> : null}
+      result={result ? <ResultPanel result={result} elapsedSeconds={elapsedSeconds} caseId={form.caseId} callLogCount={callLog.length} savedComment={caseData?.workflows?.hemorrhage?.interpretiveComment ?? undefined} /> : null}
       secondaryContent={(
         <>
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

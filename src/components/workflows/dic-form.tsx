@@ -294,7 +294,7 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
       }}
       actionDisabled={isSubmitting}
       error={error ?? fieldError}
-      result={result ? <ResultCard result={result} caseId={form.caseId} savedComment={caseData?.workflows?.dic?.interpretiveComment} /> : null}
+      result={result ? <ResultCard result={result} caseId={form.caseId} savedComment={caseData?.workflows?.dic?.interpretiveComment ?? undefined} /> : null}
     >
       <div className="space-y-6">
         <div>

@@ -395,7 +395,7 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
       }}
       actionDisabled={isSubmitting}
       error={submitError}
-      result={result ? <ResultCard result={result} caseId={form.caseId} discrepancyNotes={form.discrepancyNotes} savedComment={caseData?.workflows?.specimenIntegrity?.interpretiveComment} /> : null}
+      result={result ? <ResultCard result={result} caseId={form.caseId} discrepancyNotes={form.discrepancyNotes} savedComment={caseData?.workflows?.specimenIntegrity?.interpretiveComment ?? undefined} /> : null}
     >
       <div className="space-y-6">
         <div>
