@@ -1,9 +1,10 @@
 'use client';
 
+// CHG-0073: Keep active case aligned with opened case detail
 // Clinical Case Detail - Interpretation Dossier
 // Supports: detect → verify → interpret → assess → decide → output → document
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/design-system/page-header';
 import { CaseContextBanner, CaseContextBannerFromCase } from '@/components/design-system/case-context-banner';
@@ -12,6 +13,7 @@ import { ActionRail } from '@/components/design-system/action-rail';
 import { StandardizedOutputPanel } from '@/components/design-system/standardized-output-panel';
 import { TechnicalEvidenceAccordion } from '@/components/design-system/technical-evidence-accordion';
 import { StatusChip } from '@/components/design-system/status-chip';
+import { useActiveCase } from '@/components/providers/active-case-provider';
 import type { Case } from '@/domains/cases';
 import { formatCaseDate, formatEnumLabel } from './cases-list-view-model';
 
@@ -240,6 +242,15 @@ function AlertsPanel({ caseData }: { caseData: Case }) {
 export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDetailProps) {
   const [caseData, setCaseData] = useState<Case>(initialCaseData);
   const [isClosing, setIsClosing] = useState(false);
+  const { setActiveCaseId } = useActiveCase();
+
+  useEffect(() => {
+    if (!caseData.id) {
+      return;
+    }
+
+    setActiveCaseId(caseData.id);
+  }, [caseData.id, setActiveCaseId]);
   
   // Close case handler
   const handleCloseCase = useCallback(async () => {

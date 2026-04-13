@@ -1,5 +1,6 @@
 'use client';
 
+// CHG-0073: Surface app-wide active case context
 /**
  * AppShell - Clinical Coagulation Workflow Portal
  * Contains: LeftNav (primary/secondary distinction), TopBar, MainContentFrame
@@ -8,6 +9,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ActiveCaseBanner } from '@/components/cases/active-case-banner';
 import { appRoles, canAccessConfig, type AppRole } from '@/lib/auth/roles';
 import { useI18n } from './providers/i18n-provider';
 import { useRole } from './providers/role-provider';
@@ -220,6 +222,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         </div>
       </header>
+
+      <ActiveCaseBanner />
 
       {/* Main Layout */}
       <div className="mx-auto flex max-w-7xl gap-0">

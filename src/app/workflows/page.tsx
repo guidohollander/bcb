@@ -1,8 +1,11 @@
+// CHG-0073: Persist active case across workflow navigation
 // Workflows Page - Operational awareness with stage map
 import { ClinicalWorkflows } from './clinical-workflows';
 import { PageGuide } from './page-client';
+import { cookies } from 'next/headers';
 import { caseSchema } from '@/domains/cases';
 import type { Case } from '@/domains/cases';
+import { activeCaseCookieKey } from '@/lib/active-case';
 
 type WorkflowSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -59,8 +62,9 @@ async function fetchCaseDetail(id: string): Promise<Case | undefined> {
 export default async function WorkflowsPage({ searchParams }: WorkflowPageProps) {
   const cases = await fetchCases();
   const resolved = searchParams ? await searchParams : {};
-  
-  const selectedCaseId = typeof resolved.caseId === 'string' ? resolved.caseId : '';
+  const cookieStore = await cookies();
+  const persistedCaseId = cookieStore.get(activeCaseCookieKey)?.value ?? '';
+  const selectedCaseId = typeof resolved.caseId === 'string' ? resolved.caseId : persistedCaseId;
   
   let selectedCase: Case | undefined;
   let fetchError: string | undefined;

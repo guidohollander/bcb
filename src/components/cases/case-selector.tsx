@@ -3,6 +3,7 @@
 // CHG-0061: Traceability header added during drift remediation
 
 import { useEffect, useMemo, useState } from 'react';
+import { useActiveCase } from '@/components/providers/active-case-provider';
 
 type CaseOption = {
   id: string;
@@ -28,6 +29,7 @@ export function CaseSelector({
   recommendedScenarios = [],
   recommendedLabel,
 }: CaseSelectorProps) {
+  const { activeCaseId, isHydrated, setActiveCaseId } = useActiveCase();
   const [options, setOptions] = useState<CaseOption[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showAllCases, setShowAllCases] = useState(false);
@@ -87,6 +89,16 @@ export function CaseSelector({
     return () => clearTimeout(timer);
   }, [hasLoaded, onChange, options, value]);
 
+  useEffect(() => {
+    if (!isHydrated || value || !activeCaseId || !hasLoaded) {
+      return;
+    }
+
+    if (options.some((option) => option.id === activeCaseId)) {
+      onChange(activeCaseId);
+    }
+  }, [activeCaseId, hasLoaded, isHydrated, onChange, options, value]);
+
   const filteredOptions = useMemo(() => {
     if (showAllCases || recommendedScenarios.length === 0) {
       return options;
@@ -120,7 +132,13 @@ export function CaseSelector({
       <select
         id={inputId}
         value={effectiveValue}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          onChange(nextValue);
+          if (nextValue) {
+            setActiveCaseId(nextValue);
+          }
+        }}
         className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
       >
         <option value="">Select a case</option>

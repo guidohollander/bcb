@@ -4,6 +4,7 @@ import { AppShell } from '../components/app-shell';
 import { FeedbackProvider } from '../components/providers/feedback-provider';
 import { I18nProvider } from '../components/providers/i18n-provider';
 import { QueryProvider } from '../components/providers/query-provider';
+import { ActiveCaseProvider } from '../components/providers/active-case-provider';
 import { RoleProvider } from '../components/providers/role-provider';
 import { GuideProvider } from '../components/providers/guide-provider';
 import { GuideModal } from '../components/guide/guide-modal';
@@ -24,15 +25,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <I18nProvider>
           <RoleProvider>
             <QueryProvider>
-              <FeedbackProvider>
-                <GuideProvider>
-                  <AppShell>{children}</AppShell>
-                  <GuideModal />
-                  <HelpButton />
-                  <CaseArrivalNotifier />
-                  <VersionBadge />
-                </GuideProvider>
-              </FeedbackProvider>
+              <ActiveCaseProvider>
+                <FeedbackProvider>
+                  <GuideProvider>
+                    <AppShell>{children}</AppShell>
+                    <GuideModal />
+                    <HelpButton />
+                    <CaseArrivalNotifier />
+                    <VersionBadge />
+                  </GuideProvider>
+                </FeedbackProvider>
+              </ActiveCaseProvider>
             </QueryProvider>
           </RoleProvider>
         </I18nProvider>
