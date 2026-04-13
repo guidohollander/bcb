@@ -9,12 +9,16 @@ datasource db {
 }
 
 model Case {
-  id                  String               @id @default(auto()) @map("_id") @db.ObjectId
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  status              CaseStatus
-  urgency             CaseUrgency
-  scenario            CaseScenario
+  id                  String               @id @default(cuid()) @map("_id")
+  patientId           String?
+  mrn                 String?
+  encounterId         String?
+  orderingProvider    String?
+  status              CaseStatus           @default(OPEN)
+  urgency             CaseUrgency          @default(ROUTINE)
+  reasonForConsult    String?
+  suggestedScenario   CaseScenario?
+  confirmedScenario   CaseScenario?
   externalData        ExternalData
   internalComputed    InternalComputed
   standardizedOutputs StandardizedOutputs?
@@ -52,6 +56,12 @@ type SpecimenMetadata {
   clotsObserved      Boolean  @default(false)
   highHematocritFlag Boolean  @default(false)
   transportMinutes   Int
+  // TKT-0082: Enhanced provenance fields
+  specimenSource     String? // 'PERIPHERAL' | 'CENTRAL_LINE' | 'ARTERIAL' | 'UNKNOWN'
+  exactHematocrit    Float?
+  processingDelayMinutes Int?
+  assayPlatform      String? // 'SYSMEX' | 'STAGO' | 'IL' | 'BECKMAN' | 'OTHER' | 'UNKNOWN'
+  medicationHistorySourceConfidence String? // 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN'
 }
 
 type AssayResults {
@@ -120,6 +130,8 @@ type SpecimenIntegrityWorkflow {
   reasons         String[]
   recommendations String[]
   override        OverrideDecision?
+  interpretiveComment String?
+  commentStakeholder String?
 }
 
 type ScreeningWorkflow {
@@ -129,6 +141,14 @@ type ScreeningWorkflow {
   antiXaPrompt    Boolean?
   mixingStudyPlan MixingStudyPlan?
   interpretation  String?
+  // TKT-0080: Enhanced screening fields
+  confidenceLevel String? // 'LOW' | 'MEDIUM' | 'HIGH'
+  recommendedNextTest String? // 'NONE' | 'MIXING_STUDY' | 'ANTICOAGULANT_ASSESSMENT' | 'FACTOR_ASSAY' | 'INHIBITOR_SCREEN' | 'DIC_PANEL'
+  mixingTiming String? // 'NOW' | 'LATER' | 'NOT_REQUIRED'
+  inhibitorSuspected Boolean?
+  clinicalInterpretation String?
+  interpretiveComment String?
+  commentStakeholder String?
 }
 
 type AnticoagulantWorkflow {
@@ -136,6 +156,8 @@ type AnticoagulantWorkflow {
   allowTesting    Boolean
   rationale       String
   requiredActions String[]
+  interpretiveComment String?
+  commentStakeholder String?
 }
 
 type DicWorkflow {
@@ -143,6 +165,8 @@ type DicWorkflow {
   score                DicScore
   interpretation       String
   trend                DicTrend?
+  interpretiveComment String?
+  commentStakeholder String?
 }
 
 type HemorrhageWorkflow {
@@ -151,6 +175,8 @@ type HemorrhageWorkflow {
   cadenceMinutes Int?
   callLog        CallLogEntry[]
   override       OverrideDecision?
+  interpretiveComment String?
+  commentStakeholder String?
 }
 
 type OverrideDecision {
@@ -238,6 +264,7 @@ enum CaseUrgency {
 enum CaseScenario {
   ABNORMAL_SCREENING
   ANTICOAGULANT_QUESTION
+  SPECIMEN_CAUTION
   MAJOR_HEMORRHAGE
   SUSPECTED_DIC
 }
