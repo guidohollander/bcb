@@ -151,6 +151,7 @@ export const screeningPatternSchema = z.enum([
   'ISOLATED_APTT',
   'ISOLATED_PT',
   'BOTH_PROLONGED',
+  'NORMAL',
   'UNINTERPRETABLE',
 ]);
 

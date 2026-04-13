@@ -23,7 +23,7 @@ export class WorkflowOrchestrator {
   async runScreening(caseId: string, input: Parameters<typeof assessScreening>[0]) {
     const result = assessScreening(input);
     await this.caseService.recordWorkflowResult(caseId, 'screening', {
-      pattern: result.pattern === 'NORMAL' ? 'UNINTERPRETABLE' : result.pattern,
+      pattern: result.pattern,
       reflexActions: result.prompts.map((prompt) => prompt.action),
       ttPrompt: result.prompts.some((prompt) => prompt.requires?.includes('TT')),
       antiXaPrompt: result.prompts.some((prompt) => prompt.requires?.includes('ANTI_XA')),

@@ -4,18 +4,15 @@
 // Clinical Case Detail - Interpretation Dossier
 // Supports: detect → verify → interpret → assess → decide → output → document
 
-import { useState, useCallback, useEffect } from 'react';
-import Link from 'next/link';
+import { useEffect } from 'react';
 import { PageHeader } from '@/components/design-system/page-header';
-import { CaseContextBanner, CaseContextBannerFromCase } from '@/components/design-system/case-context-banner';
-import { WorkflowProgressStrip } from '@/components/design-system/workflow-progress-strip';
 import { ActionRail } from '@/components/design-system/action-rail';
 import { StandardizedOutputPanel } from '@/components/design-system/standardized-output-panel';
 import { TechnicalEvidenceAccordion } from '@/components/design-system/technical-evidence-accordion';
 import { StatusChip } from '@/components/design-system/status-chip';
 import { useActiveCase } from '@/components/providers/active-case-provider';
 import type { Case } from '@/domains/cases';
-import { formatCaseDate, formatEnumLabel } from './cases-list-view-model';
+import { formatCaseDate, formatEnumLabel, getCaseDisplayName } from './cases-list-view-model';
 
 interface ClinicalCaseDetailProps {
   caseData: Case;
@@ -49,8 +46,7 @@ function CaseIdentityPanel({ caseData }: { caseData: Case }) {
   return (
     <Panel title="Case Identity">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard label="Case ID" value={caseData.id?.slice(0, 12) ?? 'Unknown'} />
-        <SummaryCard label="Patient" value={caseData.externalData.patientId} subvalue={`MRN: ${caseData.externalData.mrn}`} />
+        <SummaryCard label="Case" value={getCaseDisplayName(caseData)} subvalue={`MRN: ${caseData.externalData.mrn}`} />
         <SummaryCard label="Provider" value={caseData.externalData.orderingProvider ?? 'Not recorded'} />
         <SummaryCard label="Created" value={formatCaseDate(caseData.createdAt)} />
       </div>
@@ -83,10 +79,14 @@ function InterpretationSnapshotPanel({ caseData }: { caseData: Case }) {
     riskVariant = 'neutral';
   }
 
-  const blocker = !hasSpecimen ? 'Awaiting specimen triage' :
-                  !hasScreening ? 'Awaiting screening' :
-                  specimenDecision === 'RECOLLECT' ? 'Recollection required' :
-                  null;
+  let blocker: string | null = null;
+  if (!hasSpecimen) {
+    blocker = 'Awaiting specimen triage';
+  } else if (!hasScreening) {
+    blocker = 'Awaiting screening';
+  } else if (specimenDecision === 'RECOLLECT') {
+    blocker = 'Recollection required';
+  }
 
   return (
     <Panel title="Interpretation Snapshot">
@@ -121,7 +121,7 @@ function InterpretationSnapshotPanel({ caseData }: { caseData: Case }) {
 
 // External Data Summary
 function ExternalDataSummary({ caseData }: { caseData: Case }) {
-  const assays = caseData.externalData.assays;
+  const { assays } = caseData.externalData;
   
   return (
     <Panel title="Assay Results">
@@ -151,29 +151,30 @@ function ExternalDataSummary({ caseData }: { caseData: Case }) {
 
 // Specimen Summary
 function SpecimenSummary({ caseData }: { caseData: Case }) {
-  const specimen = caseData.externalData.specimen;
+  const { specimen } = caseData.externalData;
   const decision = caseData.workflows?.specimenIntegrity?.decision;
+  const qualityFlags = [
+    specimen.clotsObserved ? 'Clots' : null,
+    specimen.lineDraw ? 'Line draw' : null,
+    specimen.highHematocritFlag ? 'High Hct' : null,
+  ].filter(Boolean).join(', ') || 'None';
+  let triageVariant: 'success' | 'warning' | 'critical' = 'critical';
+  if (decision === 'ACCEPT') {
+    triageVariant = 'success';
+  } else if (decision === 'HOLD_REVIEW') {
+    triageVariant = 'warning';
+  }
   
   return (
     <Panel title="Specimen">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard label="Collection" value={formatCaseDate(specimen.collectionTime)} />
         <SummaryCard label="Tube" value={specimen.tubeType} subvalue={`${specimen.fillPercentage}% fill`} />
-        <SummaryCard 
-          label="Quality Flags" 
-          value={[
-            specimen.clotsObserved && 'Clots',
-            specimen.lineDraw && 'Line draw',
-            specimen.highHematocritFlag && 'High Hct',
-          ].filter(Boolean).join(', ') || 'None'}
-        />
+        <SummaryCard label="Quality Flags" value={qualityFlags} />
         <div className="rounded bg-slate-50 p-2">
           <p className="text-xs text-slate-500">Triage Decision</p>
           {decision ? (
-            <StatusChip 
-              variant={decision === 'ACCEPT' ? 'success' : decision === 'HOLD_REVIEW' ? 'warning' : 'critical'} 
-              label={formatEnumLabel(decision)} 
-            />
+            <StatusChip variant={triageVariant} label={formatEnumLabel(decision)} />
           ) : (
             <p className="text-sm text-slate-500">Not assessed</p>
           )}
@@ -185,8 +186,13 @@ function SpecimenSummary({ caseData }: { caseData: Case }) {
 
 // Clinical Context Summary
 function ClinicalContextSummary({ caseData }: { caseData: Case }) {
-  const context = caseData.externalData.clinicalContext;
-  const anticoagulant = caseData.externalData.anticoagulant;
+  const { clinicalContext: context, anticoagulant } = caseData.externalData;
+  const riskFactors = [
+    context.bleedingSymptoms ? 'Bleeding' : null,
+    context.thromboticRisk ? 'Thrombotic' : null,
+    context.dicRiskFactors ? 'DIC' : null,
+    context.pregnancyStatus ? 'Pregnancy' : null,
+  ].filter(Boolean).join(', ') || 'None reported';
   
   return (
     <Panel title="Clinical Context">
@@ -202,12 +208,7 @@ function ClinicalContextSummary({ caseData }: { caseData: Case }) {
         />
         <SummaryCard 
           label="Risk Factors" 
-          value={[
-            context.bleedingSymptoms && 'Bleeding',
-            context.thromboticRisk && 'Thrombotic',
-            context.dicRiskFactors && 'DIC',
-            context.pregnancyStatus && 'Pregnancy',
-          ].filter(Boolean).join(', ') || 'None reported'}
+          value={riskFactors}
         />
         <SummaryCard label="Location" value={context.location || 'Not recorded'} />
       </div>
@@ -228,8 +229,8 @@ function AlertsPanel({ caseData }: { caseData: Case }) {
   return (
     <Panel title={`Alerts (${caseData.alerts.length})`}>
       <ul className="space-y-2">
-        {caseData.alerts.map((alert, i) => (
-          <li key={i} className="rounded border-l-4 border-amber-400 bg-amber-50 p-2">
+        {caseData.alerts.map((alert) => (
+          <li key={`${alert.type}-${String(alert.createdAt)}`} className="rounded border-l-4 border-amber-400 bg-amber-50 p-2">
             <p className="font-medium text-amber-900">{formatEnumLabel(alert.type)}</p>
             <p className="text-sm text-amber-800">{alert.message}</p>
           </li>
@@ -240,8 +241,7 @@ function AlertsPanel({ caseData }: { caseData: Case }) {
 }
 
 export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDetailProps) {
-  const [caseData, setCaseData] = useState<Case>(initialCaseData);
-  const [isClosing, setIsClosing] = useState(false);
+  const caseData = initialCaseData;
   const { setActiveCaseId } = useActiveCase();
 
   useEffect(() => {
@@ -251,42 +251,6 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
 
     setActiveCaseId(caseData.id);
   }, [caseData.id, setActiveCaseId]);
-  
-  // Close case handler
-  const handleCloseCase = useCallback(async () => {
-    if (!caseData.id || caseData.status === 'CLOSED') return;
-    
-    setIsClosing(true);
-    try {
-      const response = await fetch(`/api/cases/${caseData.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'CLOSED' }),
-      });
-      
-      if (response.ok) {
-        const updated = await response.json();
-        setCaseData(prev => ({ ...prev, status: 'CLOSED' }));
-        console.log('✓ Case closed successfully');
-      } else {
-        console.error('Failed to close case');
-      }
-    } catch (error) {
-      console.error('Error closing case:', error);
-    } finally {
-      setIsClosing(false);
-    }
-  }, [caseData.id, caseData.status]);
-  
-  // Inline step state calculation (server-safe)
-  const workflows = caseData.workflows || {};
-  const stepStates = {
-    specimen_integrity: workflows.specimenIntegrity ? 'completed' : 'not_started',
-    screening: workflows.screening ? 'completed' : workflows.specimenIntegrity?.decision === 'ACCEPT' ? 'active' : 'not_started',
-    anticoagulant: workflows.anticoagulant ? 'completed' : workflows.screening ? 'active' : 'not_started',
-    dic: workflows.dic ? 'completed' : caseData.scenario === 'SUSPECTED_DIC' ? 'urgent' : 'not_started',
-    hemorrhage: workflows.hemorrhage ? 'completed' : caseData.scenario === 'MAJOR_HEMORRHAGE' ? 'urgent' : 'not_started',
-  } as const;
   
   // Build technical evidence sections
   const evidenceSections = [
@@ -302,17 +266,11 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
       <PageHeader
         breadcrumbs={[
           { label: 'Cases', href: '/cases' },
-          { label: caseData.externalData.patientId },
+          { label: getCaseDisplayName(caseData) },
         ]}
-        title={`Case ${caseData.id?.slice(0, 12)}`}
+        title={getCaseDisplayName(caseData)}
         subtitle="Interpretation dossier"
       />
-
-      {/* Case Context Banner */}
-      <CaseContextBannerFromCase caseData={caseData} />
-
-      {/* Workflow Progress Strip */}
-      <WorkflowProgressStrip steps={stepStates} />
 
       {/* Closed Case Banner */}
       {caseData.status === 'CLOSED' && (
@@ -330,15 +288,9 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
       {/* Action Rail */}
       <ActionRail
         actions={[
-          ...(caseData.status !== 'CLOSED' ? [{
-            type: 'continue' as const,
-            label: 'Continue Workflow',
-            href: caseData.id ? `/workflows?caseId=${caseData.id}` : '/workflows',
-            variant: 'primary' as const,
-          }] : []),
           {
             type: 'generate_output' as const,
-            label: 'Generate Output',
+            label: 'Output',
             href: '#output',
             variant: 'secondary' as const,
           },
@@ -347,19 +299,6 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
             label: 'Escalate',
             href: '#escalate',
             variant: 'danger' as const,
-          }] : []),
-          {
-            type: 'export' as const,
-            label: 'Export',
-            href: '#export',
-            variant: 'secondary' as const,
-          },
-          ...(caseData.status !== 'CLOSED' && caseData.id ? [{
-            type: 'mark_resolved' as const,
-            label: isClosing ? 'Closing...' : 'Close Case',
-            onClick: handleCloseCase,
-            variant: 'success' as const,
-            disabled: isClosing,
           }] : []),
         ]}
       />
@@ -393,7 +332,7 @@ export function ClinicalCaseDetail({ caseData: initialCaseData }: ClinicalCaseDe
                 tokens: ['pattern'],
               },
             ]}
-            onSave={(output) => console.log('Save output:', output)}
+            onSave={() => {}}
             onCopy={(text) => navigator.clipboard.writeText(text)}
           />
         </div>

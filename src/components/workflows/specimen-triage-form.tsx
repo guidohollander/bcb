@@ -3,21 +3,9 @@
 // CHG-0066: Workflow prefill and auto-run when sufficient case data is available
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CaseSelector } from '@/components/cases/case-selector';
-
-type CaseForTriagePrefill = {
-  externalData?: {
-    specimen?: {
-      tubeType?: string;
-      fillPercentage?: number;
-      lineDraw?: boolean;
-      hemolysis?: boolean;
-      clotsObserved?: boolean;
-      highHematocritFlag?: boolean;
-      transportMinutes?: number;
-    };
-  };
-};
+import { WorkflowFormShell } from '@/components/workflows/workflow-form-shell';
+import type { Case } from '@/domains/cases';
+import { notifyActiveCaseRefresh } from '@/lib/active-case';
 
 type TriageResult = {
   decision: 'ACCEPT' | 'HOLD_REVIEW' | 'RECOLLECT';
@@ -67,17 +55,17 @@ function formatLabel(value: string) {
     .join(' ');
 }
 
-async function fetchCaseForPrefill(caseId: string): Promise<CaseForTriagePrefill | null> {
+async function fetchCaseForPrefill(caseId: string): Promise<Case | null> {
   const response = await fetch(`/api/cases/${caseId}`);
   if (!response.ok) {
     return null;
   }
 
-  const body = (await response.json()) as { data?: CaseForTriagePrefill };
+  const body = (await response.json()) as { data?: Case };
   return body.data ?? null;
 }
 
-function mapTriagePrefill(record: CaseForTriagePrefill): Partial<FormState> {
+function mapTriagePrefill(record: Case): Partial<FormState> {
   const specimen = record.externalData?.specimen;
 
   if (!specimen) {
@@ -189,6 +177,7 @@ function ResultCard({ result }: { result: TriageResult }) {
 
 export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: string }) {
   const [form, setForm] = useState<FormState>({ ...defaultState, caseId: initialCaseId });
+  const [caseData, setCaseData] = useState<Case | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<TriageResult | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -283,6 +272,7 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
       }
 
       setResult(nextResult);
+      notifyActiveCaseRefresh(activeForm.caseId.trim());
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Unable to run triage workflow');
     } finally {
@@ -304,6 +294,7 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
         return;
       }
 
+      setCaseData(record);
       const prefill = mapTriagePrefill(record);
       setForm((previous) => {
         if (previous.caseId !== caseId) {
@@ -329,6 +320,12 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
   }, [form.caseId, handleSubmit]);
 
   useEffect(() => {
+    if (!form.caseId.trim()) {
+      setCaseData(null);
+    }
+  }, [form.caseId]);
+
+  useEffect(() => {
     if (debouncedRunTimerRef.current !== null) {
       window.clearTimeout(debouncedRunTimerRef.current);
     }
@@ -351,35 +348,33 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
   }, [handleSubmit, form]);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-950">Specimen Integrity Triage</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Run the specimen integrity workflow against an existing case and capture an override rationale when
-              a local exception is required.
-            </p>
-          </div>
-          <a href="/docs#specimen-integrity" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
-            Context help
-          </a>
+    <WorkflowFormShell
+      title="Specimen Integrity Triage"
+      description="Run specimen quality gates first, then continue only when the sample is acceptable."
+      helpHref="/docs#specimen-integrity"
+      step="specimen_integrity"
+      caseData={caseData}
+      caseId={form.caseId}
+      casePickerRecommendedLabel="Specimen integrity is the first gate, so any active case can be selected."
+      onCaseChange={(value) => update({ caseId: value })}
+      actionLabel={isSubmitting ? 'Running…' : 'Run triage'}
+      onAction={() => {
+        handleSubmit(form).catch(() => {});
+      }}
+      actionDisabled={isSubmitting}
+      error={submitError}
+      result={result ? <ResultCard result={result} /> : null}
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Specimen inputs</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Review the specimen-derived fields, update only when bench observations differ, and record any override rationale.
+          </p>
+          {errors.caseId ? <p className="mt-3 text-sm text-rose-700">{errors.caseId}</p> : null}
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <CaseSelector
-              value={form.caseId}
-              onChange={(value) => update({ caseId: value })}
-              label="Case"
-              inputId="caseId"
-              recommendedLabel="Specimen integrity is a universal intake gate, so all active cases are available."
-            />
-            {errors.caseId ? <p className="mt-2 text-sm text-rose-700">{errors.caseId}</p> : null}
-          </div>
-
           <label className="block text-sm font-medium text-slate-700" htmlFor="tubeType">
             Tube type
             <select
@@ -416,60 +411,58 @@ export function SpecimenTriageForm({ initialCaseId = '' }: { initialCaseId?: str
             />
             {errors.transportMinutes ? <p className="mt-2 text-sm text-rose-700">{errors.transportMinutes}</p> : null}
           </label>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            <p className="font-medium text-slate-900">Interpretation note</p>
+            <p className="mt-2">
+              Tube type, fill, and transport time usually come from the case context above. Edit only if the bench review identifies a discrepancy.
+            </p>
+          </div>
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Checkbox id="lineDraw" label="Line draw risk" checked={form.lineDraw} onChange={(value) => update({ lineDraw: value })} />
           <Checkbox id="hemolysis" label="Hemolysis present" checked={form.hemolysis} onChange={(value) => update({ hemolysis: value })} />
           <Checkbox id="clotsObserved" label="Clots observed" checked={form.clotsObserved} onChange={(value) => update({ clotsObserved: value })} />
           <Checkbox id="highHematocrit" label="High hematocrit" checked={form.highHematocrit} onChange={(value) => update({ highHematocrit: value })} />
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
           <div>
             <h2 className="text-xl font-semibold text-slate-950">Override</h2>
             <p className="mt-2 text-sm text-slate-600">Require rationale and user attribution when overriding triage outcomes.</p>
           </div>
-          <Checkbox id="overrideEnabled" label="Enable override" checked={form.overrideEnabled} onChange={(value) => update({ overrideEnabled: value })} />
-        </div>
-
-        {form.overrideEnabled ? (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-700" htmlFor="overrideUserId">
-              Override user
-              <input
-                id="overrideUserId"
-                value={form.overrideUserId}
-                onChange={(event) => update({ overrideUserId: event.target.value })}
-                className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
-              />
-              {errors.overrideUserId ? <p className="mt-2 text-sm text-rose-700">{errors.overrideUserId}</p> : null}
-            </label>
-
-            <label className="block text-sm font-medium text-slate-700" htmlFor="overrideRationale">
-              Override rationale
-              <textarea
-                id="overrideRationale"
-                value={form.overrideRationale}
-                onChange={(event) => update({ overrideRationale: event.target.value })}
-                className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
-              />
-              {errors.overrideRationale ? <p className="mt-2 text-sm text-rose-700">{errors.overrideRationale}</p> : null}
-            </label>
+          <div className="mt-4">
+            <Checkbox id="overrideEnabled" label="Enable override" checked={form.overrideEnabled} onChange={(value) => update({ overrideEnabled: value })} />
           </div>
-        ) : null}
-      </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <button type="button" onClick={() => handleSubmit(form)} disabled={isSubmitting} className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {isSubmitting ? 'Running…' : 'Run triage'}
-        </button>
-        {submitError ? <p className="text-sm text-rose-700">{submitError}</p> : null}
-      </section>
+          {form.overrideEnabled ? (
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="overrideUserId">
+                Override user
+                <input
+                  id="overrideUserId"
+                  value={form.overrideUserId}
+                  onChange={(event) => update({ overrideUserId: event.target.value })}
+                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                />
+                {errors.overrideUserId ? <p className="mt-2 text-sm text-rose-700">{errors.overrideUserId}</p> : null}
+              </label>
 
-      {result ? <ResultCard result={result} /> : null}
-    </div>
+              <label className="block text-sm font-medium text-slate-700" htmlFor="overrideRationale">
+                Override rationale
+                <textarea
+                  id="overrideRationale"
+                  value={form.overrideRationale}
+                  onChange={(event) => update({ overrideRationale: event.target.value })}
+                  className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                />
+                {errors.overrideRationale ? <p className="mt-2 text-sm text-rose-700">{errors.overrideRationale}</p> : null}
+              </label>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </WorkflowFormShell>
   );
 }

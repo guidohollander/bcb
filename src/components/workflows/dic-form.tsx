@@ -3,7 +3,9 @@
 // CHG-0066: Workflow prefill and auto-run when sufficient case data is available
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CaseSelector } from '@/components/cases/case-selector';
+import { WorkflowFormShell } from '@/components/workflows/workflow-form-shell';
+import type { Case } from '@/domains/cases';
+import { notifyActiveCaseRefresh } from '@/lib/active-case';
 
 type DicResult = {
   eligible: boolean;
@@ -15,19 +17,6 @@ type DicResult = {
     fibrinogen: number;
   };
   interpretation: string;
-};
-
-type CaseForDicPrefill = {
-  externalData?: {
-    clinicalContext?: { dicRiskFactors?: boolean };
-    assays?: {
-      plateletCount?: { value?: number };
-      ptInr?: { value?: number };
-      fibrinMarkers?: { value?: number };
-      fibrinogen?: { value?: number };
-      dDimer?: { value?: number };
-    };
-  };
 };
 
 type FormState = {
@@ -48,17 +37,17 @@ const defaultState: FormState = {
   fibrinogen: '',
 };
 
-async function fetchCaseForPrefill(caseId: string): Promise<CaseForDicPrefill | null> {
+async function fetchCaseForPrefill(caseId: string): Promise<Case | null> {
   const response = await fetch(`/api/cases/${caseId}`);
   if (!response.ok) {
     return null;
   }
 
-  const body = (await response.json()) as { data?: CaseForDicPrefill };
+  const body = (await response.json()) as { data?: Case };
   return body.data ?? null;
 }
 
-function inferFibrinMarkerBand(record: CaseForDicPrefill): FormState['fibrinMarkers'] {
+function inferFibrinMarkerBand(record: Case): FormState['fibrinMarkers'] {
   const markerValue = record.externalData?.assays?.fibrinMarkers?.value ?? record.externalData?.assays?.dDimer?.value;
 
   if (typeof markerValue !== 'number') {
@@ -76,7 +65,7 @@ function inferFibrinMarkerBand(record: CaseForDicPrefill): FormState['fibrinMark
   return 'normal';
 }
 
-function mapDicPrefill(record: CaseForDicPrefill): Partial<FormState> {
+function mapDicPrefill(record: Case): Partial<FormState> {
   const assays = record.externalData?.assays;
   const ptInr = assays?.ptInr?.value;
 
@@ -89,7 +78,7 @@ function mapDicPrefill(record: CaseForDicPrefill): Partial<FormState> {
   };
 }
 
-function hasSufficientDicData(record: CaseForDicPrefill) {
+function hasSufficientDicData(record: Case) {
   const assays = record.externalData?.assays;
   return (
     Boolean(record.externalData?.clinicalContext?.dicRiskFactors) &&
@@ -136,6 +125,7 @@ function ResultCard({ result }: { result: DicResult }) {
 
 export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
   const [form, setForm] = useState<FormState>({ ...defaultState, caseId: initialCaseId });
+  const [caseData, setCaseData] = useState<Case | null>(null);
   const [result, setResult] = useState<DicResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -206,6 +196,7 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
 
       const body = (await response.json()) as { data?: DicResult };
       setResult(body.data ?? null);
+      notifyActiveCaseRefresh(activeForm.caseId.trim());
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to run DIC workflow');
     } finally {
@@ -227,6 +218,7 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
         return;
       }
 
+      setCaseData(record);
       const prefill = mapDicPrefill(record);
       const nextForm = { ...defaultState, caseId, ...prefill };
       setForm((previous) => (previous.caseId === caseId ? { ...previous, ...prefill } : previous));
@@ -243,6 +235,12 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
       cancelled = true;
     };
   }, [form.caseId, submit]);
+
+  useEffect(() => {
+    if (!form.caseId.trim()) {
+      setCaseData(null);
+    }
+  }, [form.caseId]);
 
   useEffect(() => {
     if (debouncedRunTimerRef.current !== null) {
@@ -267,32 +265,33 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
   }, [submit, form]);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-950">DIC Scoring</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Confirm eligibility, capture component inputs, and calculate a standardized DIC score.
-            </p>
-          </div>
-          <a href="/docs#dic-scoring" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
-            Context help
-          </a>
+    <WorkflowFormShell
+      title="DIC Scoring"
+      description="Run DIC scoring only when the case context supports it, while keeping the calculation and interpretation together."
+      helpHref="/docs#dic-scoring"
+      step="dic"
+      caseData={caseData}
+      caseId={form.caseId}
+      casePickerRecommendedScenarios={['SUSPECTED_DIC']}
+      casePickerRecommendedLabel="Showing suspected DIC cases first. Use “Show all active cases” to override."
+      onCaseChange={(value) => update({ caseId: value })}
+      actionLabel={isSubmitting ? 'Scoring…' : 'Calculate score'}
+      onAction={() => {
+        submit(form).catch(() => {});
+      }}
+      actionDisabled={isSubmitting}
+      error={error ?? fieldError}
+      result={result ? <ResultCard result={result} /> : null}
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">DIC inputs</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Confirm eligibility explicitly, then review the component values that were prefetched from the active case.
+          </p>
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <CaseSelector
-            value={form.caseId}
-            onChange={(value) => update({ caseId: value })}
-            label="Case"
-            inputId="caseId"
-            recommendedScenarios={['SUSPECTED_DIC']}
-            recommendedLabel="Showing suspected DIC cases first. Use “Show all active cases” to override."
-          />
-
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" htmlFor="eligibilityConfirmed">
             <input
               id="eligibilityConfirmed"
@@ -349,19 +348,15 @@ export function DicForm({ initialCaseId = '' }: { initialCaseId?: string }) {
               className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
             />
           </label>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            <p className="font-medium text-slate-900">Eligibility note</p>
+            <p className="mt-2">
+              DIC should be scored only in a compatible clinical setting. If the context is uncertain, clarify the case before relying on the score.
+            </p>
+          </div>
         </div>
-
-        {fieldError ? <p className="mt-4 text-sm text-rose-700">{fieldError}</p> : null}
-      </section>
-
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <button type="button" onClick={() => submit(form)} disabled={isSubmitting} className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {isSubmitting ? 'Scoring…' : 'Calculate score'}
-        </button>
-        {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-      </section>
-
-      {result ? <ResultCard result={result} /> : null}
-    </div>
+      </div>
+    </WorkflowFormShell>
   );
 }

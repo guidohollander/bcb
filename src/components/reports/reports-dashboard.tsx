@@ -9,7 +9,10 @@ type ReportsPayload = {
     items: Array<{
       reason: string;
       count: number;
-      caseIds: string[];
+      cases: Array<{
+        caseId: string;
+        patientId: string;
+      }>;
       cumulativePercentage: number;
     }>;
   };
@@ -60,9 +63,9 @@ function ParetoSection({ report }: { report: ReportsPayload['specimenRejectionsP
                 <div className="h-2 rounded-full bg-sky-600" style={{ width: `${Math.min(100, item.cumulativePercentage)}%` }} />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {item.caseIds.map((caseId) => (
-                  <Link key={caseId} href={`/cases/${caseId}`} className="text-xs font-medium text-sky-700 hover:underline">
-                    {caseId}
+                {item.cases.map((caseItem) => (
+                  <Link key={caseItem.caseId} href={`/cases/${caseItem.caseId}`} className="text-xs font-medium text-sky-700 hover:underline">
+                    {caseItem.patientId}
                   </Link>
                 ))}
               </div>
@@ -91,7 +94,7 @@ function RunChartSection({ report }: { report: ReportsPayload['criticalCallRunCh
                 <p className="text-sm font-medium text-slate-900">{point.patientId}</p>
                 <p className="text-sm text-slate-600">{point.turnaroundMinutes} minutes</p>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Case {point.caseId} · {point.recordedAt}</p>
+              <p className="mt-2 text-xs text-slate-500">{point.recordedAt}</p>
             </Link>
           ))
         ) : (

@@ -190,7 +190,14 @@ export function WorkflowModuleShell({
   };
 
   // Handle step click - navigate to workflow with case context
-  const handleStepClick = (step: WorkflowStep) => {
+  const handleStepClick = (step: WorkflowStep | 'case_overview') => {
+    if (step === 'case_overview') {
+      if (caseData?.id) {
+        router.push(`/cases/${caseData.id}`);
+      }
+      return;
+    }
+
     const url = stepUrls[step];
     if (caseData?.id) {
       router.push(`${url}?caseId=${caseData.id}`);

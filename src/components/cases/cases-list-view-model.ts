@@ -159,3 +159,28 @@ export function formatCaseDate(value?: string | Date) {
     minute: '2-digit',
   }).format(date);
 }
+
+export function getCaseDisplayName(caseLike: {
+  externalData?: {
+    patientId?: string | null;
+    mrn?: string | null;
+    encounterId?: string | null;
+  };
+}) {
+  const patientId = caseLike.externalData?.patientId?.trim();
+  if (patientId) {
+    return patientId;
+  }
+
+  const encounterId = caseLike.externalData?.encounterId?.trim();
+  if (encounterId) {
+    return `Encounter ${encounterId}`;
+  }
+
+  const mrn = caseLike.externalData?.mrn?.trim();
+  if (mrn) {
+    return `MRN ${mrn}`;
+  }
+
+  return 'Case';
+}

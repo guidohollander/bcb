@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/design-system/page-header';
-import { CaseContextBanner } from '@/components/design-system/case-context-banner';
 import { WorkflowStepChip } from '@/components/design-system/status-chip';
 import type { Case } from '@/domains/cases';
 
@@ -183,25 +182,12 @@ function CaseSelector({
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-800">Case Context</h3>
-      
-      {selectedCase ? (
-        <CaseContextBanner
-          caseId={selectedCase.id || 'unknown'}
-          patientId={selectedCase.externalData?.patientId || 'Unknown'}
-          urgency={selectedCase.urgency}
-          status={selectedCase.status}
-          scenario={selectedCase.scenario}
-          compact
-        />
-      ) : (
-        <div className="rounded border border-dashed border-slate-300 p-4 text-center">
-          <p className="text-sm text-slate-500">No case selected</p>
-          <p className="mt-1 text-xs text-slate-400">Select a case to prefill workflow data</p>
-        </div>
-      )}
+      <h3 className="mb-1 text-sm font-semibold text-slate-800">Select active case</h3>
+      <p className="mb-3 text-xs text-slate-500">
+        The global active-case header now carries the case summary and clickable workflow steps.
+      </p>
 
-      <div className="mt-3">
+      <div>
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Select Case</p>
         <div className="max-h-48 overflow-y-auto space-y-1">
           {cases.slice(0, 10).map(c => (

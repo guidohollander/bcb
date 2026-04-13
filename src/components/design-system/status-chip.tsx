@@ -1,12 +1,13 @@
 'use client';
 
+// CHG-0074: Extended workflow status semantics for skipped steps
 /**
  * StatusChip - Shared across the whole app
  * Allowed semantic variants: neutral, info, warning, blocked, critical, success
  * These meanings must stay constant across every page and module.
  */
 
-export type StatusVariant = 'neutral' | 'info' | 'warning' | 'blocked' | 'critical' | 'success';
+export type StatusVariant = 'neutral' | 'info' | 'warning' | 'blocked' | 'critical' | 'success' | 'muted';
 
 const variantStyles: Record<StatusVariant, string> = {
   neutral: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -15,6 +16,7 @@ const variantStyles: Record<StatusVariant, string> = {
   blocked: 'bg-slate-200 text-slate-600 border-slate-300',
   critical: 'bg-rose-50 text-rose-700 border-rose-200',
   success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  muted: 'bg-slate-50 text-slate-500 border-slate-200',
 };
 
 const variantDot: Record<StatusVariant, string> = {
@@ -24,6 +26,7 @@ const variantDot: Record<StatusVariant, string> = {
   blocked: 'bg-slate-400',
   critical: 'bg-rose-500',
   success: 'bg-emerald-500',
+  muted: 'bg-slate-300',
 };
 
 interface StatusChipProps {
@@ -43,7 +46,7 @@ export function StatusChip({ variant, label, showDot = true, size = 'sm' }: Stat
       className={`inline-flex items-center gap-1.5 rounded-md border font-medium ${variantStyles[variant]} ${sizeClasses}`}
     >
       {showDot && (
-        <span className={`h-1.5 w-1.5 rounded-full ${variantDot[variant]}`} />
+        <span className={`size-1.5 rounded-full ${variantDot[variant]}`} />
       )}
       {label}
     </span>
@@ -51,16 +54,16 @@ export function StatusChip({ variant, label, showDot = true, size = 'sm' }: Stat
 }
 
 // Convenience exports for common clinical statuses
-export const UrgencyChip = ({ urgency }: { urgency: 'ROUTINE' | 'PRIORITY' | 'STAT' }) => {
+export function UrgencyChip({ urgency }: { urgency: 'ROUTINE' | 'PRIORITY' | 'STAT' }) {
   const map: Record<string, StatusVariant> = {
     ROUTINE: 'neutral',
     PRIORITY: 'warning',
     STAT: 'critical',
   };
   return <StatusChip variant={map[urgency]} label={urgency} />;
-};
+}
 
-export const CaseStatusChip = ({ status }: { status: 'OPEN' | 'IN_PROGRESS' | 'ESCALATED' | 'CLOSED' }) => {
+export function CaseStatusChip({ status }: { status: 'OPEN' | 'IN_PROGRESS' | 'ESCALATED' | 'CLOSED' }) {
   const map: Record<string, StatusVariant> = {
     OPEN: 'info',
     IN_PROGRESS: 'warning',
@@ -68,26 +71,28 @@ export const CaseStatusChip = ({ status }: { status: 'OPEN' | 'IN_PROGRESS' | 'E
     CLOSED: 'success',
   };
   return <StatusChip variant={map[status]} label={status.replace('_', ' ')} />;
-};
+}
 
-export const WorkflowStepChip = ({ 
+export function WorkflowStepChip({ 
   state 
 }: { 
-  state: 'not_started' | 'active' | 'blocked' | 'completed' | 'urgent' 
-}) => {
+  state: 'not_started' | 'active' | 'blocked' | 'completed' | 'urgent' | 'skipped' 
+}) {
   const map: Record<string, StatusVariant> = {
     not_started: 'neutral',
     active: 'info',
     blocked: 'blocked',
     completed: 'success',
     urgent: 'critical',
+    skipped: 'muted',
   };
   const labels: Record<string, string> = {
     not_started: 'Not started',
     active: 'Active',
-    blocked: 'Blocked',
+    blocked: 'Waiting',
     completed: 'Completed',
     urgent: 'Urgent',
+    skipped: 'Skipped',
   };
   return <StatusChip variant={map[state]} label={labels[state]} />;
-};
+}

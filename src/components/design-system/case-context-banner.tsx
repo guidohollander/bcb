@@ -2,27 +2,28 @@
 
 /**
  * CaseContextBanner - Used on case detail and every module page
- * Must contain: case id, urgency, scenario, current pattern, specimen status, anticoagulant status
+ * Must contain: case label, urgency, scenario, current pattern, specimen status, anticoagulant status
  * Visually compact and persistent near the top
  */
 
-import { StatusChip, UrgencyChip, CaseStatusChip } from './status-chip';
+import { getCaseDisplayName } from '@/components/cases/cases-list-view-model';
 import type { Case } from '@/domains/cases';
+import { StatusChip, UrgencyChip, CaseStatusChip, type StatusVariant } from './status-chip';
 
 interface CaseContextBannerProps {
-  caseId: string;
+  caseLabel: string;
   patientId?: string;
   urgency: 'ROUTINE' | 'PRIORITY' | 'STAT';
   status: 'OPEN' | 'IN_PROGRESS' | 'ESCALATED' | 'CLOSED';
   scenario: string;
   pattern?: string;
-  specimenStatus?: 'valid' | 'hold' | 'recollect' | string;
+  specimenStatus?: string;
   anticoagulantStatus?: string;
   compact?: boolean;
 }
 
 export function CaseContextBanner({
-  caseId,
+  caseLabel,
   patientId,
   urgency,
   status,
@@ -32,22 +33,26 @@ export function CaseContextBanner({
   anticoagulantStatus,
   compact = false,
 }: CaseContextBannerProps) {
-  const specimenVariant = 
-    specimenStatus === 'valid' ? 'success' :
-    specimenStatus === 'hold' ? 'warning' :
-    specimenStatus === 'recollect' ? 'critical' : 'neutral';
+  let specimenVariant: StatusVariant = 'neutral';
+  if (specimenStatus === 'valid') {
+    specimenVariant = 'success';
+  } else if (specimenStatus === 'hold') {
+    specimenVariant = 'warning';
+  } else if (specimenStatus === 'recollect') {
+    specimenVariant = 'critical';
+  }
 
   return (
     <div className={`rounded-lg border border-slate-200 bg-white ${compact ? 'p-2' : 'p-3'}`}>
       <div className={`flex flex-wrap items-center gap-2 ${compact ? '' : 'gap-3'}`}>
-        {/* Case ID */}
+        {/* Case Label */}
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-medium text-slate-500">Case</span>
-          <span className="font-mono text-sm font-medium text-slate-900">{caseId}</span>
+          <span className="text-sm font-medium text-slate-900">{caseLabel}</span>
         </div>
 
         {/* Patient ID if available */}
-        {patientId && (
+        {patientId && patientId !== caseLabel && (
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-slate-500">Patient</span>
             <span className="text-sm font-medium text-slate-700">{patientId}</span>
@@ -55,7 +60,7 @@ export function CaseContextBanner({
         )}
 
         {/* Divider */}
-        <span className="hidden sm:inline text-slate-300">|</span>
+        <span className="hidden text-slate-300 sm:inline">|</span>
 
         {/* Status & Urgency */}
         <div className="flex items-center gap-2">
@@ -82,7 +87,7 @@ export function CaseContextBanner({
         {/* Specimen Status */}
         {specimenStatus && (
           <StatusChip 
-            variant={specimenVariant as any} 
+            variant={specimenVariant}
             label={`Specimen: ${specimenStatus}`} 
             size="sm"
           />
@@ -122,7 +127,7 @@ export function CaseContextBannerFromCase({
 
   return (
     <CaseContextBanner
-      caseId={caseData.id ?? 'Unknown'}
+      caseLabel={getCaseDisplayName(caseData)}
       patientId={caseData.externalData?.patientId}
       urgency={caseData.urgency}
       status={caseData.status}

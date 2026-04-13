@@ -3,7 +3,9 @@
 // CHG-0066: Workflow prefill and auto-run when sufficient case data is available
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CaseSelector } from '@/components/cases/case-selector';
+import { WorkflowFormShell } from '@/components/workflows/workflow-form-shell';
+import type { Case } from '@/domains/cases';
+import { notifyActiveCaseRefresh } from '@/lib/active-case';
 
 type MajorHemorrhageResult = {
   triggers: string[];
@@ -16,17 +18,6 @@ type CallLogEntry = {
   timestamp: string;
   contact: string;
   details: string;
-};
-
-type CaseForHemorrhagePrefill = {
-  externalData?: {
-    assays?: {
-      fibrinogen?: { value?: number };
-      plateletCount?: { value?: number };
-      aptt?: { value?: number };
-      ptInr?: { value?: number };
-    };
-  };
 };
 
 type FormState = {
@@ -53,17 +44,17 @@ const defaultState: FormState = {
   callDetails: '',
 };
 
-async function fetchCaseForPrefill(caseId: string): Promise<CaseForHemorrhagePrefill | null> {
+async function fetchCaseForPrefill(caseId: string): Promise<Case | null> {
   const response = await fetch(`/api/cases/${caseId}`);
   if (!response.ok) {
     return null;
   }
 
-  const body = (await response.json()) as { data?: CaseForHemorrhagePrefill };
+  const body = (await response.json()) as { data?: Case };
   return body.data ?? null;
 }
 
-function mapHemorrhagePrefill(record: CaseForHemorrhagePrefill): Partial<FormState> {
+function mapHemorrhagePrefill(record: Case): Partial<FormState> {
   const assays = record.externalData?.assays;
 
   return {
@@ -74,7 +65,7 @@ function mapHemorrhagePrefill(record: CaseForHemorrhagePrefill): Partial<FormSta
   };
 }
 
-function hasSufficientHemorrhageData(record: CaseForHemorrhagePrefill) {
+function hasSufficientHemorrhageData(record: Case) {
   const assays = record.externalData?.assays;
   return (
     typeof assays?.fibrinogen?.value === 'number' &&
@@ -158,6 +149,7 @@ function CallLog({ entries }: { entries: CallLogEntry[] }) {
 
 export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: string }) {
   const [form, setForm] = useState<FormState>({ ...defaultState, caseId: initialCaseId });
+  const [caseData, setCaseData] = useState<Case | null>(null);
   const [result, setResult] = useState<MajorHemorrhageResult | null>(null);
   const [callLog, setCallLog] = useState<CallLogEntry[]>([]);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -237,6 +229,7 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
       const body = (await response.json()) as { data?: MajorHemorrhageResult };
       setResult(body.data ?? null);
       setElapsedSeconds(0);
+      notifyActiveCaseRefresh(activeForm.caseId.trim());
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Unable to run major hemorrhage workflow');
     } finally {
@@ -258,6 +251,7 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
         return;
       }
 
+      setCaseData(record);
       const prefill = mapHemorrhagePrefill(record);
       const nextForm = { ...defaultState, caseId, ...prefill };
       setForm((previous) => (previous.caseId === caseId ? { ...previous, ...prefill } : previous));
@@ -274,6 +268,12 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
       cancelled = true;
     };
   }, [form.caseId, submit]);
+
+  useEffect(() => {
+    if (!form.caseId.trim()) {
+      setCaseData(null);
+    }
+  }, [form.caseId]);
 
   useEffect(() => {
     if (debouncedRunTimerRef.current !== null) {
@@ -334,6 +334,7 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
 
       setCallLog((previous) => [created, ...previous]);
       setCallLogMessage('Call log entry recorded and persisted.');
+      notifyActiveCaseRefresh(form.caseId.trim());
       setForm((previous) => ({
         ...previous,
         callTimestamp: '',
@@ -348,31 +349,81 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
   };
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-950">Major Hemorrhage Support</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Rapid-mode workflow with cadence prompts, trigger visibility, and structured escalation logging.
-            </p>
-          </div>
-          <a href="/docs#major-hemorrhage" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
-            Context help
-          </a>
-        </div>
-      </section>
+    <WorkflowFormShell
+      title="Major Hemorrhage Support"
+      description="Keep the rapid-support view focused on repeat lab cadence, triggers, and communication logging for hemorrhage cases."
+      helpHref="/docs#major-hemorrhage"
+      step="hemorrhage"
+      caseData={caseData}
+      caseId={form.caseId}
+      casePickerRecommendedScenarios={['MAJOR_HEMORRHAGE']}
+      casePickerRecommendedLabel="Showing major hemorrhage cases first. Use “Show all active cases” to override."
+      onCaseChange={(value) => update({ caseId: value })}
+      actionLabel={isSubmitting ? 'Activating…' : 'Activate rapid mode'}
+      onAction={() => {
+        submit(form).catch(() => {});
+      }}
+      actionDisabled={isSubmitting}
+      error={submitError ?? fieldError}
+      primaryTone="rose"
+      result={result ? <ResultPanel result={result} elapsedSeconds={elapsedSeconds} /> : null}
+      secondaryContent={(
+        <>
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-semibold text-slate-950">Escalation call log</h2>
+            <p className="mt-2 text-sm text-slate-600">Document who was contacted, when, and what was communicated.</p>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="callTimestamp">
+                Timestamp
+                <input
+                  id="callTimestamp"
+                  type="datetime-local"
+                  value={form.callTimestamp}
+                  onChange={(event) => update({ callTimestamp: event.target.value })}
+                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700" htmlFor="callContact">
+                Contact
+                <input
+                  id="callContact"
+                  value={form.callContact}
+                  onChange={(event) => update({ callContact: event.target.value })}
+                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700" htmlFor="callDetails">
+                Details
+                <textarea
+                  id="callDetails"
+                  value={form.callDetails}
+                  onChange={(event) => update({ callDetails: event.target.value })}
+                  className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                />
+              </label>
+            </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={addCallLogEntry} disabled={isLogging} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
+                {isLogging ? 'Saving…' : 'Add call log entry'}
+              </button>
+              {callLogMessage ? <p className="text-sm text-emerald-700">{callLogMessage}</p> : null}
+            </div>
+          </section>
+
+          <CallLog entries={callLog} />
+        </>
+      )}
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Rapid support inputs</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            The active case context carries the most recent lab picture. Use this form to confirm the current critical values and communication timing.
+          </p>
+        </div>
+
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <CaseSelector
-            value={form.caseId}
-            onChange={(value) => update({ caseId: value })}
-            label="Case"
-            inputId="caseId"
-            recommendedScenarios={['MAJOR_HEMORRHAGE']}
-            recommendedLabel="Showing major hemorrhage cases first. Use “Show all active cases” to override."
-          />
           <label className="block text-sm font-medium text-slate-700" htmlFor="fibrinogen">
             Fibrinogen
             <input
@@ -423,63 +474,15 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
               className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
             />
           </label>
+
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+            <p className="font-medium">Rapid mode note</p>
+            <p className="mt-2">
+              Major hemorrhage support is case-critical. Re-enter the current values when the transfusion/lab situation has changed since case intake.
+            </p>
+          </div>
         </div>
-
-        {fieldError ? <p className="mt-4 text-sm text-rose-700">{fieldError}</p> : null}
-      </section>
-
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <button type="button" onClick={() => submit(form)} disabled={isSubmitting} className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {isSubmitting ? 'Activating…' : 'Activate rapid mode'}
-        </button>
-        {submitError ? <p className="text-sm text-rose-700">{submitError}</p> : null}
-      </section>
-
-      {result ? <ResultPanel result={result} elapsedSeconds={elapsedSeconds} /> : null}
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold text-slate-950">Escalation call log</h2>
-        <p className="mt-2 text-sm text-slate-600">Document who was contacted, when, and what was communicated.</p>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="callTimestamp">
-            Timestamp
-            <input
-              id="callTimestamp"
-              type="datetime-local"
-              value={form.callTimestamp}
-              onChange={(event) => update({ callTimestamp: event.target.value })}
-              className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700" htmlFor="callContact">
-            Contact
-            <input
-              id="callContact"
-              value={form.callContact}
-              onChange={(event) => update({ callContact: event.target.value })}
-              className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700" htmlFor="callDetails">
-            Details
-            <textarea
-              id="callDetails"
-              value={form.callDetails}
-              onChange={(event) => update({ callDetails: event.target.value })}
-              className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={addCallLogEntry} disabled={isLogging} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
-            {isLogging ? 'Saving…' : 'Add call log entry'}
-          </button>
-          {callLogMessage ? <p className="text-sm text-emerald-700">{callLogMessage}</p> : null}
-        </div>
-      </section>
-
-      <CallLog entries={callLog} />
-    </div>
+      </div>
+    </WorkflowFormShell>
   );
 }

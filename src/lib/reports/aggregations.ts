@@ -4,7 +4,10 @@ import type { Case } from '@/domains/cases';
 type ParetoItem = {
   reason: string;
   count: number;
-  caseIds: string[];
+  cases: Array<{
+    caseId: string;
+    patientId: string;
+  }>;
   cumulativePercentage: number;
 };
 
@@ -28,7 +31,7 @@ type CriticalCallRunChart = {
 const getSpecimenIntegrityWorkflow = (record: Case) => record.workflows?.specimenIntegrity;
 
 export function aggregateSpecimenRejectionPareto(records: Case[]): SpecimenRejectionPareto {
-  const counts = new Map<string, { count: number; caseIds: Set<string> }>();
+  const counts = new Map<string, { count: number; cases: Map<string, string> }>();
   const rejectedCases = records.filter((record) => {
     const workflow = getSpecimenIntegrityWorkflow(record);
     return workflow && workflow.decision !== 'ACCEPT';
@@ -41,10 +44,10 @@ export function aggregateSpecimenRejectionPareto(records: Case[]): SpecimenRejec
     }
 
     workflow.reasons.forEach((reason) => {
-      const current = counts.get(reason) ?? { count: 0, caseIds: new Set<string>() };
+      const current = counts.get(reason) ?? { count: 0, cases: new Map<string, string>() };
       current.count += 1;
       if (record.id) {
-        current.caseIds.add(record.id);
+        current.cases.set(record.id, record.externalData.patientId);
       }
       counts.set(reason, current);
     });
@@ -57,7 +60,7 @@ export function aggregateSpecimenRejectionPareto(records: Case[]): SpecimenRejec
     .map(([reason, value]) => ({
       reason,
       count: value.count,
-      caseIds: Array.from(value.caseIds),
+      cases: Array.from(value.cases.entries()).map(([caseId, patientId]) => ({ caseId, patientId })),
     }))
     .sort((left, right) => right.count - left.count)
     .map((item) => {

@@ -3,9 +3,11 @@
 // CHG-0066: Workflow prefill and auto-run when sufficient case data is available
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CaseSelector } from '@/components/cases/case-selector';
 import { CommentTemplatePanel } from '@/components/comments/comment-template-panel';
 import { MixingStudyPanel } from '@/components/workflows/mixing-study-panel';
+import { WorkflowFormShell } from '@/components/workflows/workflow-form-shell';
+import type { Case } from '@/domains/cases';
+import { notifyActiveCaseRefresh } from '@/lib/active-case';
 
 type ScreeningPrompt = {
   action: string;
@@ -16,24 +18,6 @@ type ScreeningResult = {
   pattern: 'ISOLATED_APTT' | 'ISOLATED_PT' | 'BOTH_PROLONGED' | 'NORMAL' | 'UNINTERPRETABLE';
   reasons: string[];
   prompts: ScreeningPrompt[];
-};
-
-type CaseForScreeningPrefill = {
-  externalData?: {
-    anticoagulant?: { type?: string };
-    assays?: {
-      ptInr?: { value?: number };
-      aptt?: { value?: number };
-      tt?: { value?: number };
-      antiXa?: { value?: number };
-    };
-  };
-  internalComputed?: {
-    mixingStudyOutcome?: {
-      immediateCorrection?: number;
-      incubatedCorrection?: number;
-    };
-  };
 };
 
 type ScreeningFormState = {
@@ -82,17 +66,17 @@ function mapAnticoagulantType(value?: string): ScreeningFormState['anticoagulant
   return 'UNKNOWN';
 }
 
-async function fetchCaseForPrefill(caseId: string): Promise<CaseForScreeningPrefill | null> {
+async function fetchCaseForPrefill(caseId: string): Promise<Case | null> {
   const response = await fetch(`/api/cases/${caseId}`);
   if (!response.ok) {
     return null;
   }
 
-  const body = (await response.json()) as { data?: CaseForScreeningPrefill };
+  const body = (await response.json()) as { data?: Case };
   return body.data ?? null;
 }
 
-function mapScreeningPrefill(record: CaseForScreeningPrefill): Partial<ScreeningFormState> {
+function mapScreeningPrefill(record: Case): Partial<ScreeningFormState> {
   const assays = record.externalData?.assays;
   const pt = assays?.ptInr?.value;
   const aptt = assays?.aptt?.value;
@@ -108,7 +92,7 @@ function mapScreeningPrefill(record: CaseForScreeningPrefill): Partial<Screening
   };
 }
 
-function hasSufficientScreeningData(record: CaseForScreeningPrefill) {
+function hasSufficientScreeningData(record: Case) {
   const assays = record.externalData?.assays;
   return typeof assays?.ptInr?.value === 'number' || typeof assays?.aptt?.value === 'number';
 }
@@ -173,6 +157,7 @@ function ScreeningResultCard({ result }: { result: ScreeningResult }) {
 
 export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }) {
   const [form, setForm] = useState<ScreeningFormState>({ ...defaultState, caseId: initialCaseId });
+  const [caseData, setCaseData] = useState<Case | null>(null);
   const [result, setResult] = useState<ScreeningResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -231,6 +216,7 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
 
       const body = (await response.json()) as { data?: ScreeningResult };
       setResult(body.data ?? null);
+      notifyActiveCaseRefresh(activeForm.caseId.trim());
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to run screening workflow');
     } finally {
@@ -252,6 +238,7 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
         return;
       }
 
+      setCaseData(record);
       const prefill = mapScreeningPrefill(record);
       const nextForm = { ...defaultState, caseId, ...prefill };
       setForm((previous) => (previous.caseId === caseId ? { ...previous, ...prefill } : previous));
@@ -268,6 +255,12 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
       cancelled = true;
     };
   }, [form.caseId, submit]);
+
+  useEffect(() => {
+    if (!form.caseId.trim()) {
+      setCaseData(null);
+    }
+  }, [form.caseId]);
 
   useEffect(() => {
     if (debouncedRunTimerRef.current !== null) {
@@ -292,35 +285,39 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
   }, [submit, form]);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-950">Screening Interpretation</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Classify PT/aPTT patterns, surface reflex prompts, and display mixing study preconditions.
-            </p>
-          </div>
-          <a href="/docs#screening-interpretation" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
-            Context help
-          </a>
+    <WorkflowFormShell
+      title="Screening Interpretation"
+      description="Classify the screening pattern and carry the case forward into only the relevant follow-on workflows."
+      helpHref="/docs#screening-interpretation"
+      step="screening"
+      caseData={caseData}
+      caseId={form.caseId}
+      casePickerRecommendedScenarios={['ABNORMAL_SCREENING']}
+      casePickerRecommendedLabel="Showing abnormal screening cases first. Use “Show all active cases” to override."
+      onCaseChange={(value) => update({ caseId: value })}
+      actionLabel={isSubmitting ? 'Running…' : 'Run screening'}
+      onAction={() => {
+        submit(form).catch(() => {});
+      }}
+      actionDisabled={isSubmitting}
+      error={error ?? fieldError}
+      result={result ? <ScreeningResultCard result={result} /> : null}
+      secondaryContent={(
+        <>
+          <MixingStudyPanel />
+          <CommentTemplatePanel workflow="screening" />
+        </>
+      )}
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Derived screening inputs</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            These fields are prefetched from the active case. Adjust them only when the current review requires a correction before rerunning the interpretation.
+          </p>
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <CaseSelector
-              value={form.caseId}
-              onChange={(value) => update({ caseId: value })}
-              label="Case"
-              inputId="caseId"
-              recommendedScenarios={['ABNORMAL_SCREENING']}
-              recommendedLabel="Showing abnormal screening cases first. Use “Show all active cases” to override."
-            />
-            {fieldError ? <p className="mt-2 text-sm text-rose-700">{fieldError}</p> : null}
-          </div>
-
           <label className="block text-sm font-medium text-slate-700" htmlFor="anticoagulant">
             Anticoagulant context
             <select
@@ -337,9 +334,16 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
               <option value="UNKNOWN">Unknown</option>
             </select>
           </label>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            <p className="font-medium text-slate-900">Interpretation note</p>
+            <p className="mt-2">
+              PT/INR, aPTT, TT, anti-Xa, and mixing availability are summarized in the active case context so the form can stay focused on the screening decision itself.
+            </p>
+          </div>
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <Checkbox id="ptProlonged" label="PT prolonged" checked={form.ptProlonged} onChange={(value) => update({ ptProlonged: value })} />
           <Checkbox id="apttProlonged" label="aPTT prolonged" checked={form.apttProlonged} onChange={(value) => update({ apttProlonged: value })} />
           <Checkbox id="thrombinTimeAvailable" label="Thrombin time available" checked={form.thrombinTimeAvailable} onChange={(value) => update({ thrombinTimeAvailable: value })} />
@@ -347,18 +351,7 @@ export function ScreeningForm({ initialCaseId = '' }: { initialCaseId?: string }
           <Checkbox id="mixingStudyImmediate" label="Immediate mix available" checked={form.mixingStudyImmediate} onChange={(value) => update({ mixingStudyImmediate: value })} />
           <Checkbox id="mixingStudyIncubated" label="Incubated mix available" checked={form.mixingStudyIncubated} onChange={(value) => update({ mixingStudyIncubated: value })} />
         </div>
-      </section>
-
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <button type="button" onClick={() => submit(form)} disabled={isSubmitting} className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {isSubmitting ? 'Running…' : 'Run screening'}
-        </button>
-        {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-      </section>
-
-      {result ? <ScreeningResultCard result={result} /> : null}
-      <MixingStudyPanel />
-      <CommentTemplatePanel workflow="screening" />
-    </div>
+      </div>
+    </WorkflowFormShell>
   );
 }

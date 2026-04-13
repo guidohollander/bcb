@@ -90,6 +90,7 @@ A compact, daily “Coagulation Case Navigator” for hemostasis/transfusion pra
 - TKT-0064 / CHG-0064: new case intake now loads blank by default and sample helper generates unique identifiers for patient/MRN/encounter.
 - TKT-0065 / CHG-0065: local data reseed utility enforces unique patient identifiers across existing non-archived cases.
 - TKT-0066 / CHG-0066: workflow forms prefill from selected case context and auto-run primary action when sufficient data is present.
+- TKT-0070 / CHG-0074: workflow modules redesigned around richer active-case context, clickable relevant-step navigation, explicit skipped-step handling, immediate strip refresh after workflow completion, and concise completed-step outcomes such as decision, pattern, score, or cadence.
 
 ## verification
 
@@ -110,6 +111,7 @@ A compact, daily “Coagulation Case Navigator” for hemostasis/transfusion pra
 
 - Entry cards: New Case, Continue Open Cases, Today’s Alerts, Specimen Rejections (Pareto), Critical Call Turnaround, Protocol Versions.
 - Quick actions: Start Triage, Start Screening Workflow, Start Anticoagulant Module, Start DIC Scoring, Start Major Hemorrhage Support.
+- Active case header: persistent patient/specimen/assay snapshot with clickable workflow steps so module screens can stay focused on the decision task.
 
 ### Module structure
 
@@ -129,7 +131,7 @@ A compact, daily “Coagulation Case Navigator” for hemostasis/transfusion pra
 
 ### Screen types
 
-- Dashboard (portal), List (cases), Detail (case), Create/Edit (case, config), Wizard (workflows), Reports (quality views), Docs Reader (MDX), Admin (config forms).
+- Dashboard (portal), List (cases), Detail (case), Create/Edit (case, config), Wizard (workflows, shared case-aware shell with clickable step strip and skipped-step semantics), Reports (quality views), Docs Reader (MDX), Admin (config forms).
 
 ### User journeys
 
