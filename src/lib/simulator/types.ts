@@ -1,4 +1,5 @@
 // CHG-0071 / TKT-0085: Simulator type definitions
+// TKT-0105: Added urgency weights
 
 export type SimulatorState = 'STOPPED' | 'RUNNING' | 'PAUSED';
 
@@ -13,13 +14,23 @@ export type ScenarioKey =
 
 export type InjectorChoice = ScenarioKey | 'RANDOM';
 
+// TKT-0105: Urgency types
+export type UrgencyLevel = 'ROUTINE' | 'PRIORITY' | 'STAT';
+
 export interface SimulatorConfig {
   speedMode: SpeedMode;
   scenarioMix: ScenarioWeight[];
+  urgencyMix: UrgencyWeight[]; // TKT-0105
 }
 
 export interface ScenarioWeight {
   scenario: ScenarioKey;
+  weight: number;
+}
+
+// TKT-0105: Urgency weight interface
+export interface UrgencyWeight {
+  urgency: UrgencyLevel;
   weight: number;
 }
 
@@ -65,4 +76,17 @@ export const SCENARIO_LABELS: Record<ScenarioKey, string> = {
   SPECIMEN_CAUTION: 'Specimen Caution',
   SUSPECTED_DIC: 'Suspected DIC',
   MAJOR_HEMORRHAGE: 'Major Hemorrhage',
+};
+
+// TKT-0105: Default urgency distribution - 60% ROUTINE, 30% PRIORITY, 10% STAT
+export const DEFAULT_URGENCY_MIX: UrgencyWeight[] = [
+  { urgency: 'ROUTINE', weight: 60 },
+  { urgency: 'PRIORITY', weight: 30 },
+  { urgency: 'STAT', weight: 10 },
+];
+
+export const URGENCY_LABELS: Record<UrgencyLevel, string> = {
+  ROUTINE: 'Routine',
+  PRIORITY: 'Priority',
+  STAT: 'STAT',
 };

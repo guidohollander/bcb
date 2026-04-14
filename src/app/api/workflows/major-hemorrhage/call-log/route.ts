@@ -7,7 +7,7 @@ import { WorkflowOrchestrator } from '../../../../../lib/workflows/orchestrator'
 
 export const POST = withPrisma(async (prisma, request: NextRequest) => {
   const { caseId, entry } = majorHemorrhageCallLogRequestSchema.parse(await request.json());
-  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
+  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma), prisma);
   const created = await orchestrator.appendMajorHemorrhageCallLog(caseId, entry);
   return NextResponse.json({ data: created }, { status: 201 });
 });

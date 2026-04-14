@@ -1,17 +1,20 @@
 // CHG-0071 / TKT-0085: Simulator service — state machine + case ingestion
+// TKT-0105: Added urgency weights configuration
 
-import type { ScenarioKey, InjectorChoice, SimulatorState, SpeedMode, SimulatorStats, ScenarioWeight } from './types';
+import type { ScenarioKey, InjectorChoice, SimulatorState, SpeedMode, SimulatorStats, ScenarioWeight, UrgencyWeight } from './types';
+import { DEFAULT_URGENCY_MIX } from './types';
 import type { CreateCaseInput } from '@/lib/services/case-validation';
 import { SimulatorTimer } from './timer';
-import { generateCasePayload, pickWeightedScenario } from './scenario-factory';
+import { generateCasePayload, pickWeightedScenario, pickWeightedUrgency } from './scenario-factory';
 
-const DEFAULT_MIX: ScenarioWeight[] = [
+// Import DEFAULT_MIX inline (avoid circular)
+const DEFAULT_SCENARIO_MIX: ScenarioWeight[] = [
   { scenario: 'ABNORMAL_SCREENING', weight: 45 },
   { scenario: 'ANTICOAGULANT_QUESTION', weight: 25 },
   { scenario: 'SPECIMEN_CAUTION', weight: 15 },
   { scenario: 'SUSPECTED_DIC', weight: 10 },
   { scenario: 'MAJOR_HEMORRHAGE', weight: 5 },
-] as const;
+];
 
 type CreateCaseFn = (input: CreateCaseInput) => Promise<unknown>;
 
@@ -34,7 +37,8 @@ export class SimulatorService {
     nextEstimatedAt: null,
     startedAt: null,
   };
-  private mix: ScenarioWeight[] = [...DEFAULT_MIX];
+  private scenarioMix: ScenarioWeight[] = [...DEFAULT_SCENARIO_MIX];
+  private urgencyMix: UrgencyWeight[] = [...DEFAULT_URGENCY_MIX]; // TKT-0105
   private createCase: CreateCaseFn;
 
   constructor(createCase: CreateCaseFn) {
@@ -84,13 +88,19 @@ export class SimulatorService {
   }
 
   setMix(mix: ScenarioWeight[]): void {
-    this.mix = [...mix];
+    this.scenarioMix = [...mix];
+  }
+
+  // TKT-0105: Set urgency weights
+  setUrgencyMix(mix: UrgencyWeight[]): void {
+    this.urgencyMix = [...mix];
   }
 
   async injectNow(scenario: InjectorChoice = 'RANDOM'): Promise<boolean> {
     try {
-      const key = scenario === 'RANDOM' ? pickWeightedScenario(this.mix) : scenario;
-      const payload = generateCasePayload(key);
+      const key = scenario === 'RANDOM' ? pickWeightedScenario(this.scenarioMix) : scenario;
+      const urgency = pickWeightedUrgency(this.urgencyMix); // TKT-0105
+      const payload = generateCasePayload(key, urgency);
 
       await this.createCase(payload as CreateCaseInput);
 
@@ -123,14 +133,15 @@ export class SimulatorService {
   }
 
   private async tick(): Promise<void> {
-    const key = pickWeightedScenario(this.mix);
+    const key = pickWeightedScenario(this.scenarioMix);
+    const urgency = pickWeightedUrgency(this.urgencyMix); // TKT-0105
     try {
-      const payload = generateCasePayload(key);
+      const payload = generateCasePayload(key, urgency);
       await this.createCase(payload as CreateCaseInput);
       this.stats.totalInjectedToday += 1;
       this.stats.lastInjectedAt = new Date();
       this.stats.injectionsByScenario[key] += 1;
-      console.log(`[Simulator] Injected ${key} (total today: ${this.stats.totalInjectedToday})`);
+      console.log(`[Simulator] Injected ${key} (urgency: ${urgency}, total today: ${this.stats.totalInjectedToday})`);
     } catch (err) {
       console.error('[Simulator] Auto-inject failed:', err);
     }

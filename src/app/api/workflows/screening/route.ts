@@ -9,7 +9,7 @@ export const POST = withPrisma(async (prisma, request: NextRequest) => {
   try {
     const body = await request.json();
     const { caseId, input } = screeningRequestSchema.parse(body);
-    const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
+    const orchestrator = new WorkflowOrchestrator(new CaseService(prisma), prisma);
     const updated = await orchestrator.runScreening(caseId, input);
     return NextResponse.json({ data: updated });
   } catch (error) {

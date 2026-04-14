@@ -7,7 +7,7 @@ import { anticoagulantRequestSchema } from '../../../../lib/workflows/dto';
 
 export const POST = withPrisma(async (prisma, request: NextRequest) => {
   const payload = anticoagulantRequestSchema.parse(await request.json());
-  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
+  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma), prisma);
   const outcome = await orchestrator.runAnticoagulant(
     payload.caseId, 
     payload.context, 

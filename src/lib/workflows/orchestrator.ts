@@ -1,4 +1,5 @@
 // CHG-0012: Workflow orchestrator that persists outputs
+// CHG-0095: Draft note auto-generation after workflow completion
 import { assessSpecimenIntegrity } from '@/lib/rules/specimen-integrity';
 import { assessScreening } from '@/lib/rules/screening';
 import { evaluateAnticoagulantInterference } from '@/lib/rules/anticoagulant';
@@ -6,9 +7,72 @@ import { calculateDicScore } from '@/lib/rules/dic-scoring';
 import { assessMajorHemorrhage } from '@/lib/rules/major-hemorrhage';
 import { createObjectIdString } from '@/lib/db/object-id';
 import { CaseService } from '@/lib/services/case-service';
+import { NotesService } from '@/lib/services/notes-service';
+import type { PrismaClient } from '@prisma/client';
+
+// TKT-0095: Note type mapping for workflows
+export type WorkflowType = 'specimenIntegrity' | 'screening' | 'anticoagulant' | 'dic' | 'hemorrhage';
+
+function workflowToNoteType(workflow: WorkflowType): 'INTERPRETATION' | 'WORKFLOW' | 'COMMUNICATION' | 'ESCALATION' {
+  const mapping: Record<WorkflowType, 'INTERPRETATION' | 'WORKFLOW' | 'COMMUNICATION' | 'ESCALATION'> = {
+    specimenIntegrity: 'WORKFLOW',
+    screening: 'INTERPRETATION',
+    anticoagulant: 'WORKFLOW',
+    dic: 'WORKFLOW',
+    hemorrhage: 'COMMUNICATION',
+  };
+  return mapping[workflow];
+}
+
+function generateDraftNoteContent(workflow: WorkflowType, result: unknown): string {
+  switch (workflow) {
+    case 'screening': {
+      const r = result as { pattern: string; reasons: string[]; confidence: string };
+      return `Screening interpretation complete.\n\nPattern: ${r.pattern}\nConfidence: ${r.confidence}\n\nReasoning:\n${r.reasons.map((x: string) => `- ${x}`).join('\n')}`;
+    }
+    case 'specimenIntegrity': {
+      const r = result as { decision: string; reasons: string[] };
+      return `Specimen integrity evaluation complete.\n\nDecision: ${r.decision}\n\nReasoning:\n${r.reasons.map((x: string) => `- ${x}`).join('\n')}`;
+    }
+    case 'anticoagulant': {
+      const r = result as { allow: boolean; rationale: string[] };
+      return `Anticoagulant interference assessment complete.\n\nTesting allowed: ${r.allow ? 'Yes' : 'No'}\n\nRationale:\n${r.rationale.join('\n')}`;
+    }
+    case 'dic': {
+      const r = result as { eligible: boolean; total: number; interpretation: string };
+      return `DIC scoring complete.\n\nEligible: ${r.eligible}\nTotal score: ${r.total}\n\nInterpretation: ${r.interpretation}`;
+    }
+    case 'hemorrhage': {
+      const r = result as { triggers: string[]; nextLabMinutes: number };
+      return `Major hemorrhage support activated.\n\nTriggers: ${r.triggers.join(', ')}\nNext lab cadence: ${r.nextLabMinutes} minutes`;
+    }
+    default:
+      return 'Workflow completed.';
+  }
+}
 
 export class WorkflowOrchestrator {
-  constructor(private readonly caseService: CaseService) {}
+  constructor(
+    private readonly caseService: CaseService,
+    private readonly prisma?: PrismaClient, // TKT-0095: For draft note creation
+  ) {}
+
+  // TKT-0095: Helper to create draft note after workflow completion
+  private async createDraftNote(caseId: string, workflow: WorkflowType, result: unknown, userId = 'system') {
+    if (!this.prisma) return;
+    try {
+      const notesService = new NotesService(this.prisma);
+      await notesService.create(caseId, {
+        type: workflowToNoteType(workflow),
+        stakeholder: workflow,
+        content: generateDraftNoteContent(workflow, result),
+        workflowContext: workflow,
+        isDraft: true,
+      }, userId);
+    } catch {
+      // Silent fail - notes are enhancement, not critical path
+    }
+  }
 
   async runSpecimenIntegrity(caseId: string, input: Parameters<typeof assessSpecimenIntegrity>[0]) {
     const result = assessSpecimenIntegrity(input);
@@ -17,6 +81,8 @@ export class WorkflowOrchestrator {
       reasons: result.reasons,
       recommendations: result.nextActions,
     });
+    // TKT-0095: Auto-create draft note
+    await this.createDraftNote(caseId, 'specimenIntegrity', result);
     return result;
   }
 
@@ -31,6 +97,8 @@ export class WorkflowOrchestrator {
       // TKT-0090: Store confidence level
       confidenceLevel: result.confidence.toUpperCase(),
     });
+    // TKT-0095: Auto-create draft note
+    await this.createDraftNote(caseId, 'screening', result);
     return result;
   }
 
@@ -46,6 +114,8 @@ export class WorkflowOrchestrator {
       rationale: result.rationale.join(', '),
       requiredActions: result.requiredActions,
     });
+    // TKT-0095: Auto-create draft note
+    await this.createDraftNote(caseId, 'anticoagulant', result);
     return result;
   }
 
@@ -62,6 +132,8 @@ export class WorkflowOrchestrator {
       },
       interpretation: result.interpretation,
     });
+    // TKT-0095: Auto-create draft note
+    await this.createDraftNote(caseId, 'dic', result);
     return result;
   }
 
@@ -83,6 +155,8 @@ export class WorkflowOrchestrator {
       cadenceMinutes: result.nextLabMinutes,
       callLog: [],
     });
+    // TKT-0095: Auto-create draft note
+    await this.createDraftNote(caseId, 'hemorrhage', result);
     return result;
   }
 

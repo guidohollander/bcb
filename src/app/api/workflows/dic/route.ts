@@ -7,7 +7,7 @@ import { WorkflowOrchestrator } from '../../../../lib/workflows/orchestrator';
 
 export const POST = withPrisma(async (prisma, request: NextRequest) => {
   const { caseId, input } = dicRequestSchema.parse(await request.json());
-  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma));
+  const orchestrator = new WorkflowOrchestrator(new CaseService(prisma), prisma);
   const updated = await orchestrator.runDic(caseId, input);
   return NextResponse.json({ data: updated });
 });

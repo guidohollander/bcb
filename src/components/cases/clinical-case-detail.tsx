@@ -91,11 +91,23 @@ function ClinicalSummaryPanel({ caseData }: { caseData: Case }) {
 
   return (
     <Panel title="Interpretation Snapshot">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="text-xs text-slate-500">Current Pattern</p>
           <p className="font-medium text-slate-900">
             {pattern ? formatEnumLabel(pattern) : 'Not determined'}
+          </p>
+        </div>
+        {/* TKT-0098: Show confidence level if available */}
+        <div>
+          <p className="text-xs text-slate-500">Confidence</p>
+          <p className={`font-medium ${
+            workflows.screening?.confidenceLevel === 'HIGH' ? 'text-emerald-600' :
+            workflows.screening?.confidenceLevel === 'MODERATE' ? 'text-amber-600' :
+            workflows.screening?.confidenceLevel === 'LOW' ? 'text-rose-600' :
+            'text-slate-400'
+          }`}>
+            {workflows.screening?.confidenceLevel ? `${workflows.screening.confidenceLevel} CONFIDENCE` : 'Not assessed'}
           </p>
         </div>
         <div>

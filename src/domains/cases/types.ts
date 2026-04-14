@@ -178,6 +178,8 @@ export const screeningWorkflowSchema = z.object({
   antiXaPrompt: z.boolean().optional(),
   mixingStudyPlan: mixingStudyPlanSchema.nullable().optional(),
   interpretation: z.string().optional(),
+  // TKT-0090: Add confidenceLevel field
+  confidenceLevel: z.string().optional(),
   override: overrideDecisionSchema.nullable().optional(),
   interpretiveComment: z.string().nullable().optional(),
   commentStakeholder: z.string().nullable().optional(),
