@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/design-system/page-header';
 import { CaseContextBanner, CaseContextBannerFromCase } from '@/components/design-system/case-context-banner';
 import { WorkflowProgressStrip, WorkflowStep, StepState, StepInfo } from '@/components/design-system/workflow-progress-strip';
-import { ClinicalResultPanel, ResultMode } from '@/components/design-system/clinical-result-panel';
+import { ClinicalResultPanel, ResultMode, ConfidenceLevel } from '@/components/design-system/clinical-result-panel';
 import { StandardizedOutputPanel } from '@/components/design-system/standardized-output-panel';
 import { ActionRail } from '@/components/design-system/action-rail';
 import { StatusChip } from '@/components/design-system/status-chip';
@@ -25,6 +25,7 @@ interface WorkflowModuleShellProps {
   initialCaseId?: string;
   resultMode?: ResultMode;
   resultTitle?: string;
+  resultConfidenceLevel?: ConfidenceLevel; // TKT-0090
   resultRationale?: ReactNode;
   resultEvidence?: string[];
   resultRequiredActions?: string[];
@@ -89,6 +90,7 @@ export function WorkflowModuleShell({
   initialCaseId,
   resultMode = 'neutral',
   resultTitle = 'Result',
+  resultConfidenceLevel, // TKT-0090
   resultRationale,
   resultEvidence,
   resultRequiredActions,
@@ -293,6 +295,7 @@ export function WorkflowModuleShell({
           mode={resultMode}
           title={resultTitle}
           caseId={caseData?.id}
+          confidenceLevel={resultConfidenceLevel} // TKT-0090
           rationale={resultRationale || 'No rationale provided'}
           evidence={resultEvidence}
           requiredActions={resultRequiredActions}

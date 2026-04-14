@@ -11,8 +11,10 @@ import { MixingStudyPanel } from './mixing-study-panel';
 import { CaseSelector } from '@/components/cases/case-selector';
 import type { Case } from '@/domains/cases';
 
+// TKT-0090: Add confidence level to result
 type ScreeningResult = {
   pattern: 'ISOLATED_APTT' | 'ISOLATED_PT' | 'BOTH_PROLONGED' | 'NORMAL' | 'UNINTERPRETABLE';
+  confidenceLevel?: 'low' | 'moderate' | 'high';
   reasons: string[];
   prompts: Array<{ action: string; requires?: string[] }>;
 };
@@ -209,6 +211,7 @@ export function ScreeningWorkflow({ initialCaseId, caseData: preloadedCaseData }
       showResult={!!result}
       resultMode={getResultMode()}
       resultTitle={result ? `Pattern: ${formatPattern(result.pattern)}` : 'Result'}
+      resultConfidenceLevel={result?.confidenceLevel} // TKT-0090
       resultRationale={result ? (
         <div className="space-y-2">
           <p className="font-medium">Reasoning:</p>
@@ -244,6 +247,17 @@ export function ScreeningWorkflow({ initialCaseId, caseData: preloadedCaseData }
           value={formState.caseId}
           onChange={(caseId) => setFormState(prev => ({ ...prev, caseId }))}
         />
+
+        {/* TKT-0091: Loading indicator during auto-evaluation */}
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <svg className="h-5 w-5 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+            <span className="text-sm font-medium text-blue-700">Evaluating screening results...</span>
+          </div>
+        )}
 
         {/* Assay Values */}
         <div className="grid gap-4 md:grid-cols-2">

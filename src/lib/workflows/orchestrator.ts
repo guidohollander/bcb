@@ -27,7 +27,9 @@ export class WorkflowOrchestrator {
       reflexActions: result.prompts.map((prompt) => prompt.action),
       ttPrompt: result.prompts.some((prompt) => prompt.requires?.includes('TT')),
       antiXaPrompt: result.prompts.some((prompt) => prompt.requires?.includes('ANTI_XA')),
-      interpretation: result.reasons.join(', '),
+      interpretation: result.reasons.join(", "),
+      // TKT-0090: Store confidence level
+      confidenceLevel: result.confidence.toUpperCase(),
     });
     return result;
   }

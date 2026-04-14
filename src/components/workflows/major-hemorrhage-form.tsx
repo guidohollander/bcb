@@ -173,6 +173,8 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const autoRunAttemptedRef = useRef(new Set<string>());
   const debouncedRunTimerRef = useRef<number | null>(null);
+  // TKT-0096: Ref for debouncing auto-save of call log entries
+  const autoSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!initialCaseId) {
@@ -360,6 +362,55 @@ export function MajorHemorrhageForm({ initialCaseId = '' }: { initialCaseId?: st
       setIsLogging(false);
     }
   };
+
+  // TKT-0096: Auto-save call log entry when form fields change
+  useEffect(() => {
+    if (!result || !canLogCall) {
+      return;
+    }
+
+    // Auto-save with 2-second debounce
+    const timerId = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/workflows/major-hemorrhage/call-log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            caseId: form.caseId.trim(),
+            entry: {
+              timestamp: form.callTimestamp,
+              contact: form.callContact.trim(),
+              details: form.callDetails.trim(),
+            },
+          }),
+        });
+
+        if (response.ok) {
+          const body = (await response.json()) as { data?: CallLogEntry };
+          if (body.data) {
+            setCallLog((previous) => {
+              // Avoid duplicates and add new entry at top
+              const exists = previous.some((e) => e.id === body.data!.id);
+              if (exists) {
+                return previous;
+              }
+              return [body.data!, ...previous];
+            });
+          }
+        }
+      } catch {
+        // Silent fail for auto-save
+      }
+    }, 2000);
+
+    autoSaveTimerRef.current = timerId;
+
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [form.callTimestamp, form.callContact, form.callDetails, result, canLogCall, form.caseId]);
 
   return (
     <WorkflowFormShell

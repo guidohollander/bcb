@@ -1,4 +1,5 @@
 // CHG-0002: Prisma schema defining core entities
+// TKT-0092: Note model added for structured clinical documentation
 generator client {
   provider = "prisma-client-js"
 }
@@ -26,6 +27,32 @@ model Case {
   auditTrail          AuditEntry[]
   alerts              Alert[]
   archived            Boolean              @default(false)
+  // TKT-0092: Notes relation for structured clinical documentation
+  notes               Note[]
+}
+
+// TKT-0092: Note type for structured clinical documentation
+enum NoteType {
+  INTERPRETATION
+  WORKFLOW
+  COMMUNICATION
+  ESCALATION
+}
+
+model Note {
+  id              String    @id @default(cuid()) @map("_id")
+  caseId          String
+  case            Case     @relation(fields: [caseId], references: [id])
+  type            NoteType
+  stakeholder     String
+  content         String
+  workflowContext String?
+  isDraft         Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  createdBy       String
+
+  @@index([caseId])
 }
 
 type ExternalData {
@@ -56,12 +83,11 @@ type SpecimenMetadata {
   clotsObserved      Boolean  @default(false)
   highHematocritFlag Boolean  @default(false)
   transportMinutes   Int
-  // TKT-0082: Enhanced provenance fields
-  specimenSource     String? // 'PERIPHERAL' | 'CENTRAL_LINE' | 'ARTERIAL' | 'UNKNOWN'
+  specimenSource     String?
   exactHematocrit    Float?
   processingDelayMinutes Int?
-  assayPlatform      String? // 'SYSMEX' | 'STAGO' | 'IL' | 'BECKMAN' | 'OTHER' | 'UNKNOWN'
-  medicationHistorySourceConfidence String? // 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN'
+  assayPlatform      String?
+  medicationHistorySourceConfidence String?
 }
 
 type AssayResults {
@@ -141,10 +167,9 @@ type ScreeningWorkflow {
   antiXaPrompt    Boolean?
   mixingStudyPlan MixingStudyPlan?
   interpretation  String?
-  // TKT-0080: Enhanced screening fields
-  confidenceLevel String? // 'LOW' | 'MEDIUM' | 'HIGH'
-  recommendedNextTest String? // 'NONE' | 'MIXING_STUDY' | 'ANTICOAGULANT_ASSESSMENT' | 'FACTOR_ASSAY' | 'INHIBITOR_SCREEN' | 'DIC_PANEL'
-  mixingTiming String? // 'NOW' | 'LATER' | 'NOT_REQUIRED'
+  confidenceLevel String?
+  recommendedNextTest String?
+  mixingTiming String?
   inhibitorSuspected Boolean?
   clinicalInterpretation String?
   interpretiveComment String?
@@ -318,14 +343,4 @@ enum AuditEvent {
 type AnticoagulantImpact {
   isTestingBlocked Boolean
   details          String[]
-}
-
-type DicWorkflowTrendEntry {
-  recordedAt DateTime
-  score      Int
-  notes      String?
-}
-
-type DicWorkflowTrend {
-  entries DicWorkflowTrendEntry[]
 }

@@ -26,6 +26,10 @@ export { StandardizedOutputPanel } from './standardized-output-panel';
 
 export { TechnicalEvidenceAccordion } from './technical-evidence-accordion';
 
+// TKT-0094: Notes Timeline component
+export { NotesTimeline } from './notes-timeline';
+export type { Note, NoteType } from './notes-timeline';
+
 export { 
   ActionRail, 
   CaseDetailActionRail,
